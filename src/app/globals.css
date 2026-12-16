@@ -1,12 +1,12 @@
 @import "tailwindcss";
 
 :root {
-  --color-primary: #ff8000;
-  --color-background: #0d0d0d;
-  --color-surface: #171717;
-  --color-text-primary: #f3f0ea;
+  --color-primary: #d66b27;
+  --color-background: #101010;
+  --color-surface: #181817;
+  --color-text-primary: #eae5dc;
   --color-text-secondary: #a6a29b;
-  --color-text-muted: #8c8882;
+  --color-text-muted: #8a8681;
   --color-subtle: #292929;
 }
 
@@ -22,8 +22,55 @@
   --font-display: var(--font-display);
 }
 
+html {
+  scroll-behavior: smooth;
+}
+
 body {
-  background: var(--color-background);
+  background-color: var(--color-background);
+  background-image:
+    radial-gradient(
+      ellipse 55% 35% at 78% 18%,
+      rgba(214, 107, 39, 0.055),
+      transparent 70%
+    ),
+    radial-gradient(
+      ellipse 35% 25% at 15% 75%,
+      rgba(234, 229, 220, 0.025),
+      transparent 70%
+    ),
+    repeating-linear-gradient(
+      135deg,
+      rgba(255, 255, 255, 0.01) 0px,
+      rgba(255, 255, 255, 0.01) 1px,
+      transparent 1px,
+      transparent 5px
+    ),
+    repeating-linear-gradient(
+      45deg,
+      rgba(255, 255, 255, 0.01) 0px,
+      rgba(255, 255, 255, 0.01) 1px,
+      transparent 1px,
+      transparent 5px
+    );
   color: var(--color-text-primary);
   font-family: var(--font-body), Arial, Helvetica, sans-serif;
+}
+
+::selection {
+  background: rgba(214, 107, 39, 0.28);
+  color: #eae5dc;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
