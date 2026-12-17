@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import Image from "next/image";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { projects } from "@/data/projects";
 
 const navItems = [
   { label: "Home", href: "#home" },
@@ -41,35 +43,223 @@ const stackGroups = [
   },
 ];
 
-const projects = [
-  {
-    number: "01",
-    title: "Website Sekolah",
-    category: "Landing Page",
-    description:
-      "Halaman profil sekolah yang menampilkan informasi utama dengan struktur yang jelas. Fokus pada susunan konten, hierarki teks, dan tampilan yang mudah dipahami pengunjung.",
-    stack: ["HTML", "CSS"],
-    featured: true,
-  },
-  {
-    number: "02",
-    title: "Katalog Produk",
-    category: "Web App",
-    description:
-      "Daftar produk dengan tampilan bersih agar pengunjung cepat menemukan item yang dicari.",
-    stack: ["JavaScript", "CSS"],
-    featured: false,
-  },
-  {
-    number: "03",
-    title: "Portofolio Pribadi",
-    category: "Personal Website",
-    description:
-      "Website ini, tempat saya merapikan identitas, karya, dan cara menghubungi saya.",
-    stack: ["Next.js", "Tailwind CSS"],
-    featured: false,
-  },
-];
+function ProjectImage({ project, className = "", sizes }) {
+  return (
+    <div className={`relative aspect-[16/10] w-full overflow-hidden bg-[#141413] ${className}`}>
+      <div
+        className="pointer-events-none absolute inset-0 bg-[repeating-linear-gradient(135deg,rgba(234,229,220,0.018)_0px,rgba(234,229,220,0.018)_1px,transparent_1px,transparent_8px)]"
+        aria-hidden="true"
+      />
+      <div
+        className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_70%_55%_at_25%_20%,rgba(214,107,39,0.08),transparent_72%)]"
+        aria-hidden="true"
+      />
+      {project.image ? (
+        <Image
+          src={project.image}
+          alt={`Screenshot proyek ${project.title}`}
+          fill
+          className="object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03] group-focus-visible:scale-[1.03]"
+          sizes={sizes}
+        />
+      ) : (
+        <div className="absolute inset-0 flex items-end p-5 sm:p-6">
+          <div className="h-px w-16 bg-primary/40" aria-hidden="true" />
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ProjectModal({ project, onClose, triggerRef }) {
+  const closeRef = useRef(null);
+  const dialogRef = useRef(null);
+  const [visible, setVisible] = useState(false);
+
+  const requestClose = useCallback(() => {
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduceMotion) {
+      onClose();
+      return;
+    }
+    setVisible(false);
+    window.setTimeout(() => {
+      onClose();
+    }, 220);
+  }, [onClose]);
+
+  useEffect(() => {
+    const frame = window.requestAnimationFrame(() => setVisible(true));
+    return () => window.cancelAnimationFrame(frame);
+  }, []);
+
+  useEffect(() => {
+    closeRef.current?.focus();
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const triggerNode = triggerRef?.current || null;
+
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        requestClose();
+        return;
+      }
+      if (event.key !== "Tab" || !dialogRef.current) return;
+      const focusable = dialogRef.current.querySelectorAll(
+        'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
+      );
+      if (focusable.length === 0) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", handleKeyDown);
+      if (triggerNode) {
+        triggerNode.focus();
+      }
+    };
+  }, [requestClose, triggerRef]);
+
+  if (!project) return null;
+
+  const hasDescription = Boolean(project.description);
+  const hasGoal = Boolean(project.goal);
+  const hasRole = Boolean(project.role);
+  const hasTech = Array.isArray(project.techStack) && project.techStack.length > 0;
+  const hasDemo = Boolean(project.demoUrl);
+  const hasRepo = Boolean(project.repoUrl);
+
+  return (
+    <div
+      className={`fixed inset-0 z-[70] flex items-end justify-center bg-background/78 p-0 transition-opacity duration-300 motion-reduce:transition-none sm:items-center sm:p-6 ${
+        visible ? "opacity-100" : "opacity-0"
+      }`}
+      role="dialog"
+      aria-modal="true"
+      aria-label={`Detail proyek ${project.title}`}
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) requestClose();
+      }}
+    >
+      <div
+        ref={dialogRef}
+        className={`max-h-[92vh] w-full max-w-5xl overflow-y-auto border border-subtle bg-[#141413] shadow-[0_24px_80px_rgba(0,0,0,0.45)] transition-all duration-300 motion-reduce:transition-none ${
+          visible ? "translate-y-0 opacity-100" : "translate-y-3 opacity-0"
+        }`}
+      >
+        <div className="flex items-start justify-between gap-6 border-b border-subtle px-5 py-5 sm:px-8">
+          <div>
+            <p className="text-[11px] tracking-[0.2em] text-text-muted uppercase">
+              Detail Proyek
+            </p>
+            <h3 className="mt-3 font-display text-3xl font-semibold tracking-tight text-text-primary uppercase sm:text-4xl">
+              {project.title}
+            </h3>
+          </div>
+          <button
+            ref={closeRef}
+            type="button"
+            onClick={requestClose}
+            className="inline-flex shrink-0 items-center border border-subtle px-4 py-2 text-xs tracking-[0.14em] text-text-secondary uppercase transition-colors duration-200 hover:border-primary/60 hover:text-text-primary"
+          >
+            Tutup
+          </button>
+        </div>
+
+        <div className="grid gap-8 px-5 py-6 sm:px-8 sm:py-8 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)]">
+          <ProjectImage
+            project={project}
+            className="border border-subtle"
+            sizes="(min-width: 1024px) 52vw, 100vw"
+          />
+          <div className="flex flex-col">
+            {hasDescription && (
+              <p className="text-base leading-7 text-text-secondary">
+                {project.description}
+              </p>
+            )}
+
+            <div className="mt-8 space-y-6 border-t border-subtle pt-6">
+              {hasGoal && (
+                <div>
+                  <p className="text-[11px] tracking-[0.16em] text-text-muted uppercase">
+                    Masalah / Tujuan
+                  </p>
+                  <p className="mt-3 text-sm leading-7 text-text-secondary sm:text-base">
+                    {project.goal}
+                  </p>
+                </div>
+              )}
+              {hasRole && (
+                <div>
+                  <p className="text-[11px] tracking-[0.16em] text-text-muted uppercase">
+                    Peran &amp; Kontribusi
+                  </p>
+                  <p className="mt-3 text-sm leading-7 text-text-secondary sm:text-base">
+                    {project.role}
+                  </p>
+                </div>
+              )}
+              {hasTech && (
+                <div>
+                  <p className="text-[11px] tracking-[0.16em] text-text-muted uppercase">
+                    Tech Stack
+                  </p>
+                  <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-2">
+                    {project.techStack.map((item) => (
+                      <li
+                        key={`${project.slug}-${item}`}
+                        className="text-xs tracking-[0.12em] text-text-secondary uppercase"
+                      >
+                        {item}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </div>
+
+            {(hasDemo || hasRepo) && (
+              <div className="mt-8 flex flex-wrap gap-x-6 gap-y-3 border-t border-subtle pt-5">
+                {hasDemo && (
+                  <a
+                    href={project.demoUrl}
+                    target="_blank"
+                    rel="noreferrer noopener"
+                    className="text-sm text-text-primary underline decoration-subtle underline-offset-4 transition-colors duration-200 hover:text-primary"
+                  >
+                    Live Demo
+                  </a>
+                )}
+                {hasRepo && (
+                  <a
+                    href={project.repoUrl}
+                    target="_blank"
+                    rel="noreferrer noopener"
+                    className="text-sm text-text-secondary underline decoration-subtle underline-offset-4 transition-colors duration-200 hover:text-text-primary"
+                  >
+                    GitHub
+                  </a>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 function SectionLabel({ index, label }) {
   return (
@@ -88,6 +278,48 @@ function SectionLabel({ index, label }) {
 export default function Home() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [activeSection, setActiveSection] = useState("home");
+  const [activeProjectIndex, setActiveProjectIndex] = useState(0);
+  const [selectedProject, setSelectedProject] = useState(null);
+  const carouselRef = useRef(null);
+  const slideRefs = useRef([]);
+  const triggerRef = useRef(null);
+
+  const scrollToProject = useCallback((index) => {
+    const node = slideRefs.current[index];
+    const root = carouselRef.current;
+    if (!node || !root) return;
+    root.scrollTo({ left: node.offsetLeft, behavior: "smooth" });
+    setActiveProjectIndex(index);
+  }, []);
+
+  useEffect(() => {
+    const root = carouselRef.current;
+    if (!root) return;
+    const slides = slideRefs.current.filter(Boolean);
+    if (slides.length === 0) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            const index = Number(entry.target.dataset.index);
+            if (!Number.isNaN(index)) setActiveProjectIndex(index);
+          }
+        });
+      },
+      { root, threshold: 0.6 }
+    );
+
+    slides.forEach((slide) => observer.observe(slide));
+    return () => observer.disconnect();
+  }, []);
+
+  const openProject = (project, index, triggerNode) => {
+    triggerRef.current = triggerNode;
+    setSelectedProject(project);
+    setActiveProjectIndex(index);
+  };
+  const closeProject = useCallback(() => setSelectedProject(null), []);
 
   useEffect(() => {
     const ids = navItems.map((item) => item.href.replace("#", ""));
@@ -420,106 +652,136 @@ export default function Home() {
         </section>
 
         <section id="work" className="scroll-mt-20 border-t border-subtle">
-          <div className="mx-auto max-w-6xl px-6 py-20 sm:px-8 lg:px-12 lg:py-24">
-            <div className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
+          <div className="mx-auto flex min-h-[72svh] max-w-6xl flex-col justify-center px-6 py-16 sm:px-8 lg:px-12">
+            <div className="flex items-end justify-between gap-6">
               <div>
                 <SectionLabel index="05" label="Featured Work" />
                 <h2 className="mt-6 font-display text-4xl font-semibold tracking-tight text-text-primary uppercase sm:text-5xl">
                   Proyek Pilihan
                 </h2>
               </div>
-              <p className="max-w-sm text-sm leading-6 text-text-muted">
-                Beberapa proyek yang saya kerjakan selama belajar dan membangun.
-              </p>
+
+              <div className="flex items-center gap-4">
+                <p className="hidden font-display text-sm tracking-[0.14em] text-text-muted sm:block">
+                  <span className="text-primary">
+                    {String(activeProjectIndex + 1).padStart(2, "0")}
+                  </span>{" "}
+                  / {String(projects.length).padStart(2, "0")}
+                </p>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      scrollToProject(
+                        activeProjectIndex === 0
+                          ? projects.length - 1
+                          : activeProjectIndex - 1
+                      )
+                    }
+                    aria-label="Proyek sebelumnya"
+                    className="inline-flex h-11 w-11 items-center justify-center border border-subtle text-text-secondary transition-colors duration-200 hover:border-primary/60 hover:text-text-primary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary"
+                  >
+                    <span aria-hidden="true">&#8592;</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      scrollToProject(
+                        activeProjectIndex === projects.length - 1
+                          ? 0
+                          : activeProjectIndex + 1
+                      )
+                    }
+                    aria-label="Proyek berikutnya"
+                    className="inline-flex h-11 w-11 items-center justify-center border border-subtle text-text-secondary transition-colors duration-200 hover:border-primary/60 hover:text-text-primary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary"
+                  >
+                    <span aria-hidden="true">&#8594;</span>
+                  </button>
+                </div>
+              </div>
             </div>
 
-            <div className="mt-12">
-              {projects.map((project) => (
-                <article
-                  key={project.number}
-                  className={`grid gap-6 border-t border-subtle py-10 lg:gap-10 lg:py-12 ${
-                    project.featured
-                      ? "lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]"
-                      : "lg:grid-cols-[88px_minmax(0,0.8fr)_minmax(0,1.2fr)]"
-                  }`}
-                >
-                  <div className={project.featured ? "order-1 lg:order-2" : ""}>
-                    <div className="flex items-start justify-between gap-4">
-                      <p className="font-display text-lg tracking-[0.06em] text-primary">
-                        {project.number}
-                      </p>
-                      <p className="text-[11px] tracking-[0.18em] text-text-muted uppercase">
-                        {project.category}
-                      </p>
-                    </div>
-                    <h3
-                      className={`mt-4 font-display font-semibold tracking-tight text-text-primary uppercase ${
-                        project.featured
-                          ? "text-4xl sm:text-5xl"
-                          : "text-3xl sm:text-4xl"
+            <div
+              ref={carouselRef}
+              tabIndex={0}
+              aria-label="Daftar proyek pilihan"
+              onKeyDown={(event) => {
+                if (event.key === "ArrowRight") {
+                  event.preventDefault();
+                  scrollToProject(Math.min(activeProjectIndex + 1, projects.length - 1));
+                }
+                if (event.key === "ArrowLeft") {
+                  event.preventDefault();
+                  scrollToProject(Math.max(activeProjectIndex - 1, 0));
+                }
+              }}
+              className="mt-8 flex snap-x snap-mandatory gap-5 overflow-x-auto pb-3 outline-none [scrollbar-width:none] focus-visible:ring-1 focus-visible:ring-primary/50 [&::-webkit-scrollbar]:hidden"
+            >
+              {projects.map((project, index) => {
+                const isActive = index === activeProjectIndex;
+                return (
+                  <article
+                    key={project.slug}
+                    data-index={index}
+                    ref={(node) => {
+                      slideRefs.current[index] = node;
+                    }}
+                    className="w-[88%] shrink-0 snap-start sm:w-[74%] lg:w-[72%]"
+                  >
+                    <button
+                      type="button"
+                      onClick={(event) => openProject(project, index, event.currentTarget)}
+                      aria-label={`Buka detail proyek ${project.title}`}
+                      className={`group block w-full text-left focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary ${
+                        isActive ? "" : ""
                       }`}
                     >
-                      {project.title}
-                    </h3>
-                    <p className="mt-5 max-w-xl text-base leading-7 text-text-secondary">
-                      {project.description}
-                    </p>
-                    <div className="mt-6 flex flex-wrap gap-x-4 gap-y-2">
-                      {project.stack.map((item) => (
-                        <span
-                          key={item}
-                          className="text-xs tracking-[0.12em] text-text-muted uppercase"
-                        >
-                          {item}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-
-                  {project.featured ? (
-                    <div className="order-2 lg:order-1">
-                      <div className="relative flex min-h-[260px] flex-col justify-between border border-subtle bg-surface/60 p-6 sm:min-h-[340px] sm:p-8">
-                        <div
-                          className="pointer-events-none absolute inset-0 bg-[repeating-linear-gradient(135deg,rgba(234,229,220,0.016)_0px,rgba(234,229,220,0.016)_1px,transparent_1px,transparent_8px)]"
-                          aria-hidden="true"
+                      <div className="overflow-hidden border border-subtle/80 transition-colors duration-300 group-hover:border-primary/50 group-focus-visible:border-primary/60">
+                        <ProjectImage
+                          project={project}
+                          sizes="(min-width: 1024px) 58vw, (min-width: 640px) 74vw, 88vw"
                         />
-                        <div
-                          className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_70%_55%_at_20%_20%,rgba(214,107,39,0.1),transparent_70%)]"
-                          aria-hidden="true"
-                        />
-                        <div className="relative flex items-center justify-between gap-4">
-                          <p className="text-[11px] tracking-[0.2em] text-text-muted uppercase">
-                            Preview Proyek
-                          </p>
-                          <span className="h-px w-16 bg-primary/60" aria-hidden="true" />
-                        </div>
-                        <div className="relative mt-10">
-                          <p className="font-display text-5xl font-semibold tracking-tight text-text-primary/10 uppercase sm:text-7xl">
-                            01
-                          </p>
-                          <p className="mt-4 max-w-xs text-sm leading-6 text-text-muted">
-                            Landing page profil sekolah dengan struktur informasi
-                            yang jelas dan rapi.
-                          </p>
-                        </div>
-                        <div className="relative mt-10 flex items-end justify-between gap-4 border-t border-subtle/80 pt-4">
-                          <p className="font-display text-xl tracking-tight text-text-secondary uppercase">
-                            {project.title}
-                          </p>
-                          <p className="text-xs tracking-[0.14em] text-text-muted uppercase">
-                            {project.stack.join(" / ")}
-                          </p>
-                        </div>
                       </div>
-                    </div>
-                  ) : (
-                    <p className="hidden text-sm leading-6 text-text-muted lg:block lg:pt-10">
-                      Proyek latihan untuk memperkuat dasar pengembangan web.
-                    </p>
-                  )}
-                </article>
-              ))}
-              <div className="border-t border-subtle" />
+                      <div className="mt-4 flex items-center justify-between gap-4">
+                        <h3 className="font-display text-2xl font-semibold tracking-tight text-text-primary uppercase transition-colors duration-200 group-hover:text-primary group-focus-visible:text-primary sm:text-3xl">
+                          {project.title}
+                        </h3>
+                        <span
+                          className={`h-px w-10 shrink-0 transition-all duration-300 group-hover:w-14 group-hover:bg-primary ${
+                            isActive ? "bg-primary/70" : "bg-subtle"
+                          }`}
+                          aria-hidden="true"
+                        />
+                      </div>
+                    </button>
+                  </article>
+                );
+              })}
+            </div>
+
+            <div className="mt-5 flex items-center justify-between gap-6">
+              <div className="flex items-center gap-2" aria-label="Posisi carousel">
+                {projects.map((project, index) => (
+                  <button
+                    key={`${project.slug}-indicator`}
+                    type="button"
+                    onClick={() => scrollToProject(index)}
+                    aria-label={`Ke proyek ${index + 1}`}
+                    aria-current={index === activeProjectIndex ? "true" : undefined}
+                    className={`h-2.5 rounded-full transition-all duration-200 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary ${
+                      index === activeProjectIndex
+                        ? "w-7 bg-primary"
+                        : "w-2.5 bg-subtle hover:bg-text-muted"
+                    }`}
+                  />
+                ))}
+              </div>
+              <p className="font-display text-sm tracking-[0.14em] text-text-muted sm:hidden">
+                <span className="text-primary">
+                  {String(activeProjectIndex + 1).padStart(2, "0")}
+                </span>{" "}
+                / {String(projects.length).padStart(2, "0")}
+              </p>
             </div>
           </div>
         </section>
@@ -583,6 +845,14 @@ export default function Home() {
           </div>
         </div>
       </footer>
+
+      {selectedProject && (
+        <ProjectModal
+          project={selectedProject}
+          onClose={closeProject}
+          triggerRef={triggerRef}
+        />
+      )}
     </div>
   );
 }
