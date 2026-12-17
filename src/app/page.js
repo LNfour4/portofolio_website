@@ -43,30 +43,81 @@ const stackGroups = [
   },
 ];
 
-function ProjectImage({ project, className = "", sizes }) {
+function ProjectPreview({ project, sizes, className = "" }) {
   return (
-    <div className={`relative aspect-[16/10] w-full overflow-hidden bg-[#141413] ${className}`}>
+    <div className={`relative aspect-[16/10] w-full overflow-hidden bg-[#141312] ${className}`}>
       <div
-        className="pointer-events-none absolute inset-0 bg-[repeating-linear-gradient(135deg,rgba(234,229,220,0.018)_0px,rgba(234,229,220,0.018)_1px,transparent_1px,transparent_8px)]"
+        className="pointer-events-none absolute inset-0 bg-[repeating-linear-gradient(135deg,rgba(234,229,220,0.02)_0px,rgba(234,229,220,0.02)_1px,transparent_1px,transparent_8px)]"
         aria-hidden="true"
       />
       <div
-        className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_70%_55%_at_25%_20%,rgba(214,107,39,0.08),transparent_72%)]"
+        className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,rgba(234,229,220,0.03),transparent_45%,rgba(0,0,0,0.2))]"
         aria-hidden="true"
       />
       {project.image ? (
         <Image
           src={project.image}
-          alt={`Screenshot proyek ${project.title}`}
+          alt={`Preview proyek ${project.title}`}
           fill
-          className="object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03] group-focus-visible:scale-[1.03]"
+          className="object-cover"
           sizes={sizes}
         />
       ) : (
-        <div className="absolute inset-0 flex items-end p-5 sm:p-6">
-          <div className="h-px w-16 bg-primary/40" aria-hidden="true" />
+        <div className="absolute inset-0">
+          <div className="absolute left-5 top-5 h-px w-10 bg-primary/45" aria-hidden="true" />
+          <div className="absolute bottom-5 right-5 h-6 w-6 border border-subtle/60" aria-hidden="true" />
         </div>
       )}
+    </div>
+  );
+}
+
+function ProjectFolder({ project, index, isActive }) {
+  const number = String(index + 1).padStart(2, "0");
+
+  return (
+    <div className="relative mx-auto w-full max-w-[420px] pt-8 sm:pt-10">
+      <div className="relative mx-[8%]">
+        <div className="origin-bottom transition-transform duration-300 ease-out motion-reduce:transition-none group-hover:-translate-y-3 group-focus-visible:-translate-y-3">
+          <div className="border border-subtle/70 border-b-0 bg-[#1a1918]">
+            <ProjectPreview
+              project={project}
+              sizes="(min-width: 1024px) 26vw, (min-width: 640px) 42vw, 78vw"
+            />
+          </div>
+        </div>
+      </div>
+
+      <div className="relative z-10 -mt-7 sm:-mt-8">
+        <div className="relative h-4 w-[38%] border border-b-0 border-subtle/80 bg-[#1c1b19]">
+          <span
+            className="absolute left-3 top-1/2 h-px w-6 -translate-y-1/2 bg-primary/70"
+            aria-hidden="true"
+          />
+        </div>
+        <div className="relative overflow-hidden border border-subtle/80 bg-[#171615] px-5 pb-5 pt-5 shadow-[0_10px_30px_rgba(0,0,0,0.18)] transition-colors duration-300 group-hover:border-primary/35 group-focus-visible:border-primary/45">
+          <div
+            className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,rgba(255,255,255,0.02),transparent_35%)]"
+            aria-hidden="true"
+          />
+          <div className="relative flex items-end justify-between gap-4">
+            <div className="min-w-0">
+              <p className="font-display text-[11px] tracking-[0.2em] text-text-muted">
+                {number}
+              </p>
+              <h3 className="mt-2 font-display text-xl font-semibold tracking-tight text-text-primary uppercase transition-colors duration-200 group-hover:text-primary group-focus-visible:text-primary sm:text-[1.7rem]">
+                {project.title}
+              </h3>
+            </div>
+            <span
+              className={`mb-1 h-px w-8 shrink-0 transition-all duration-300 group-hover:w-12 group-hover:bg-primary ${
+                isActive ? "bg-primary/70" : "bg-subtle"
+              }`}
+              aria-hidden="true"
+            />
+          </div>
+        </div>
+      </div>
     </div>
   );
 }
@@ -178,7 +229,7 @@ function ProjectModal({ project, onClose, triggerRef }) {
         </div>
 
         <div className="grid gap-8 px-5 py-6 sm:px-8 sm:py-8 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)]">
-          <ProjectImage
+          <ProjectPreview
             project={project}
             className="border border-subtle"
             sizes="(min-width: 1024px) 52vw, 100vw"
@@ -344,63 +395,32 @@ export default function Home() {
 
   return (
     <div className="min-h-screen bg-background text-foreground">
-      <header className="sticky top-0 z-50 border-b border-subtle/80 bg-background/92 backdrop-blur-sm">
-        <nav className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4 sm:px-8 lg:px-12">
-          <a
-            href="#home"
-            className="font-display text-xl font-semibold tracking-[0.08em] text-text-primary uppercase"
-          >
-            Abid<span className="text-primary">.</span>
-          </a>
+      <header className="fixed inset-x-0 top-0 z-50 px-4 pt-4 sm:px-6 sm:pt-5">
+        <nav className="mx-auto max-w-5xl border border-subtle/80 bg-[#121211]/88 shadow-[0_10px_30px_rgba(0,0,0,0.22)] backdrop-blur-sm">
+          <div className="flex items-center justify-between gap-4 px-4 py-3 sm:px-6">
+            <a
+              href="#home"
+              className="font-display text-lg font-semibold tracking-[0.1em] text-text-primary uppercase sm:text-xl"
+            >
+              Abid<span className="text-primary">.</span>
+            </a>
 
-          <button
-            type="button"
-            className="inline-flex items-center gap-2 text-sm tracking-[0.12em] text-text-secondary uppercase transition-colors hover:text-text-primary md:hidden"
-            aria-expanded={menuOpen}
-            aria-controls="mobile-nav"
-            onClick={() => setMenuOpen((open) => !open)}
-          >
-            <span>{menuOpen ? "Tutup" : "Menu"}</span>
-            <span className="flex w-4 flex-col gap-1" aria-hidden="true">
-              <span className="h-px w-full bg-current" />
-              <span className="h-px w-full bg-current" />
-            </span>
-          </button>
+            <button
+              type="button"
+              className="inline-flex items-center gap-3 text-[11px] tracking-[0.16em] text-text-secondary uppercase transition-colors duration-200 hover:text-text-primary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary md:hidden"
+              aria-expanded={menuOpen}
+              aria-controls="mobile-nav"
+              aria-label={menuOpen ? "Tutup menu navigasi" : "Buka menu navigasi"}
+              onClick={() => setMenuOpen((open) => !open)}
+            >
+              <span>{menuOpen ? "Tutup" : "Menu"}</span>
+              <span className="flex w-4 flex-col gap-1.5" aria-hidden="true">
+                <span className={`h-px w-full bg-current transition-transform duration-200 ${menuOpen ? "translate-y-[3.5px] rotate-45" : ""}`} />
+                <span className={`h-px w-full bg-current transition-transform duration-200 ${menuOpen ? "-translate-y-[3.5px] -rotate-45" : ""}`} />
+              </span>
+            </button>
 
-          <ul className="hidden items-center gap-7 md:flex">
-            {navItems.map((item) => {
-              const id = item.href.replace("#", "");
-              const isActive = activeSection === id;
-              return (
-                <li key={item.href}>
-                  <a
-                    href={item.href}
-                    className={`relative py-1 text-[13px] tracking-[0.08em] transition-colors duration-200 ${
-                      isActive
-                        ? "text-text-primary"
-                        : "text-text-secondary hover:text-text-primary"
-                    }`}
-                  >
-                    {item.label}
-                    <span
-                      className={`absolute -bottom-1 left-0 h-px bg-primary transition-all duration-200 ${
-                        isActive ? "w-full" : "w-0"
-                      }`}
-                      aria-hidden="true"
-                    />
-                  </a>
-                </li>
-              );
-            })}
-          </ul>
-        </nav>
-
-        {menuOpen && (
-          <div
-            id="mobile-nav"
-            className="border-t border-subtle bg-background md:hidden"
-          >
-            <ul className="mx-auto flex max-w-6xl flex-col px-6 py-4 sm:px-8">
+            <ul className="hidden items-center gap-6 md:flex">
               {navItems.map((item) => {
                 const id = item.href.replace("#", "");
                 const isActive = activeSection === id;
@@ -408,71 +428,109 @@ export default function Home() {
                   <li key={item.href}>
                     <a
                       href={item.href}
-                      onClick={() => setMenuOpen(false)}
-                      className={`flex items-center justify-between border-b border-subtle/60 py-3 text-sm tracking-[0.1em] uppercase transition-colors ${
+                      className={`group relative py-1 text-[12px] tracking-[0.12em] uppercase transition-colors duration-200 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary ${
                         isActive
                           ? "text-text-primary"
                           : "text-text-secondary hover:text-text-primary"
                       }`}
                     >
-                      <span>{item.label}</span>
-                      {isActive && (
-                        <span
-                          className="h-1.5 w-1.5 bg-primary"
-                          aria-hidden="true"
-                        />
-                      )}
+                      {item.label}
+                      <span
+                        className={`absolute -bottom-1 left-0 h-px bg-primary transition-all duration-200 ${
+                          isActive ? "w-full" : "w-0 group-hover:w-full"
+                        }`}
+                        aria-hidden="true"
+                      />
                     </a>
                   </li>
                 );
               })}
             </ul>
           </div>
-        )}
+
+          {menuOpen && (
+            <div
+              id="mobile-nav"
+              className="border-t border-subtle/80 bg-[#121211]/96 md:hidden"
+            >
+              <ul className="flex flex-col px-4 py-3 sm:px-6">
+                {navItems.map((item) => {
+                  const id = item.href.replace("#", "");
+                  const isActive = activeSection === id;
+                  return (
+                    <li key={item.href}>
+                      <a
+                        href={item.href}
+                        onClick={() => setMenuOpen(false)}
+                        className={`flex items-center justify-between border-b border-subtle/50 py-3 text-[11px] tracking-[0.14em] uppercase transition-colors duration-200 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary ${
+                          isActive
+                            ? "text-text-primary"
+                            : "text-text-secondary hover:text-text-primary"
+                        }`}
+                      >
+                        <span>{item.label}</span>
+                        <span
+                          className={`h-px transition-all duration-200 ${
+                            isActive ? "w-5 bg-primary" : "w-0 bg-primary"
+                          }`}
+                          aria-hidden="true"
+                        />
+                      </a>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          )}
+        </nav>
       </header>
 
       <main>
-        <section id="home" className="relative scroll-mt-20 overflow-hidden">
-          <div
-            className="pointer-events-none absolute inset-y-0 right-0 hidden w-1/2 lg:block"
-            aria-hidden="true"
-          >
-            <div className="absolute inset-0 bg-[radial-gradient(ellipse_60%_50%_at_70%_35%,rgba(214,107,39,0.12),transparent_72%)]" />
-            <div className="absolute inset-0 bg-[repeating-linear-gradient(135deg,rgba(234,229,220,0.018)_0px,rgba(234,229,220,0.018)_1px,transparent_1px,transparent_7px)]" />
-            <div className="absolute left-0 top-[12%] h-[76%] w-px bg-subtle/70" />
+        <section id="home" className="relative flex min-h-svh scroll-mt-24 items-end overflow-hidden">
+          <div className="pointer-events-none absolute inset-0" aria-hidden="true">
+            <div className="absolute inset-0 bg-[radial-gradient(ellipse_50%_45%_at_72%_42%,rgba(214,107,39,0.11),transparent_72%)]" />
+            <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(16,16,16,0.2)_0%,rgba(16,16,16,0)_28%,rgba(16,16,16,0.35)_100%)]" />
+            <div className="absolute inset-y-0 right-[10%] hidden w-px bg-subtle/40 lg:block" />
+            <div className="absolute left-[54%] top-0 hidden h-full w-px bg-subtle/20 lg:block" />
+            <div className="absolute bottom-0 left-0 right-0 h-px bg-subtle/50" />
           </div>
 
-          <div className="mx-auto grid max-w-6xl gap-12 px-6 py-20 sm:px-8 sm:py-24 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)] lg:gap-10 lg:px-12 lg:py-28">
-            <div className="relative">
-              <div
-                className="absolute -left-4 top-2 hidden h-24 w-px bg-primary/70 sm:-left-6 sm:block lg:-left-8"
-                aria-hidden="true"
-              />
-              <p className="text-xs tracking-[0.24em] text-text-muted uppercase">
-                Portfolio / 2026
+          <div className="relative mx-auto flex w-full max-w-6xl flex-col px-6 pb-10 pt-32 sm:px-8 sm:pb-12 sm:pt-36 lg:px-12 lg:pb-14 lg:pt-40">
+            <div className="hero-reveal flex items-start justify-end gap-6">
+              <p className="hidden text-[11px] tracking-[0.22em] text-text-muted uppercase sm:block">
+                Yogyakarta, Indonesia
               </p>
-              <h1 className="mt-6 max-w-4xl font-display text-[3.5rem] leading-[0.88] font-semibold tracking-tight text-text-primary uppercase sm:text-7xl lg:text-[6.5rem]">
+            </div>
+
+            <div className="mt-10 max-w-5xl sm:mt-14 lg:mt-16">
+              <p className="hero-reveal font-display text-lg tracking-[0.16em] text-primary uppercase sm:text-xl lg:text-2xl">
+                Portofolio
+              </p>
+              <h1 className="hero-reveal hero-reveal-delay-1 mt-4 font-display text-[3.4rem] leading-[0.86] font-semibold tracking-[-0.02em] text-text-primary uppercase sm:text-7xl md:text-8xl lg:text-[7.8rem]">
                 Muhammad Abid
-                <span className="block text-text-secondary">Atharmaja</span>
+                <span className="mt-1 block text-text-secondary sm:mt-2">
+                  Atharmaja
+                </span>
               </h1>
-              <p className="mt-8 max-w-xl font-display text-2xl leading-tight tracking-tight text-text-primary sm:text-3xl">
+              <p className="hero-reveal hero-reveal-delay-2 mt-8 max-w-2xl font-display text-2xl leading-tight tracking-tight text-text-primary sm:mt-10 sm:text-3xl">
                 Membangun web dengan presisi.
               </p>
-              <p className="mt-6 max-w-xl text-base leading-7 text-text-secondary sm:text-lg">
-                Web Developer — Siswa RPL SMK Muhammadiyah 1 Yogyakarta. Saya
+              <p className="hero-reveal hero-reveal-delay-3 mt-6 max-w-2xl text-base leading-7 text-text-secondary sm:text-lg sm:leading-8">
+                Web Developer — siswa RPL SMK Muhammadiyah 1 Yogyakarta. Saya
                 mengerjakan website yang jelas, fungsional, dan nyaman dipakai.
                 Terbuka untuk PKL dan proyek freelance.
               </p>
-              <div className="mt-10 flex flex-wrap items-center gap-x-7 gap-y-4">
+
+              <div className="hero-reveal hero-reveal-delay-4 mt-10 flex flex-wrap items-center gap-x-8 gap-y-5">
                 <a
                   href="#work"
-                  className="inline-flex items-center bg-primary px-7 py-3.5 text-sm font-semibold tracking-[0.08em] text-background transition-opacity duration-200 hover:opacity-90"
+                  className="inline-flex items-center bg-primary px-7 py-3.5 text-sm font-semibold tracking-[0.08em] text-background transition-opacity duration-200 hover:opacity-90 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background"
                 >
                   Lihat Proyek
                 </a>
                 <a
                   href="#contact"
-                  className="group inline-flex items-center gap-3 text-sm tracking-[0.06em] text-text-secondary transition-colors duration-200 hover:text-text-primary"
+                  className="group inline-flex items-center gap-3 text-sm tracking-[0.06em] text-text-secondary transition-colors duration-200 hover:text-text-primary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary"
                 >
                   <span>Hubungi Saya</span>
                   <span
@@ -483,46 +541,19 @@ export default function Home() {
               </div>
             </div>
 
-            <div className="relative flex items-end lg:pl-10">
-              <div className="w-full border border-subtle bg-surface/55 p-6 sm:p-8">
-                <div className="flex items-start justify-between gap-6 border-b border-subtle pb-5">
-                  <div>
-                    <p className="text-[11px] tracking-[0.2em] text-text-muted uppercase">
-                      Fokus saat ini
-                    </p>
-                    <p className="mt-3 font-display text-2xl font-semibold tracking-tight text-text-primary uppercase sm:text-3xl">
-                      Web Development
-                    </p>
-                  </div>
-                  <p className="font-display text-sm text-primary">01</p>
-                </div>
-                <dl className="mt-6 space-y-5">
-                  <div className="grid grid-cols-[96px_1fr] gap-4 text-sm sm:grid-cols-[120px_1fr]">
-                    <dt className="text-text-muted">Lokasi</dt>
-                    <dd className="text-text-secondary">Yogyakarta, Indonesia</dd>
-                  </div>
-                  <div className="grid grid-cols-[96px_1fr] gap-4 text-sm sm:grid-cols-[120px_1fr]">
-                    <dt className="text-text-muted">Pendidikan</dt>
-                    <dd className="text-text-secondary">
-                      SMK Muhammadiyah 1 Yogyakarta — RPL
-                    </dd>
-                  </div>
-                  <div className="grid grid-cols-[96px_1fr] gap-4 text-sm sm:grid-cols-[120px_1fr]">
-                    <dt className="text-text-muted">Ketersediaan</dt>
-                    <dd className="text-text-primary">PKL &amp; freelance</dd>
-                  </div>
-                </dl>
-                <div className="mt-8 border-t border-subtle pt-5">
-                  <p className="text-[11px] tracking-[0.18em] text-text-muted uppercase">
-                    Stack utama
-                  </p>
-                  <p className="mt-3 leading-7 text-text-secondary">
-                    Next.js <span className="text-subtle">/</span> React{" "}
-                    <span className="text-subtle">/</span> Tailwind CSS{" "}
-                    <span className="text-subtle">/</span> JavaScript
-                  </p>
-                </div>
-              </div>
+            <div className="mt-14 flex items-end justify-between gap-6 border-t border-subtle/60 pt-6 sm:mt-16 lg:mt-20">
+              <a
+                href="#work"
+                className="group inline-flex items-center gap-4 text-[11px] tracking-[0.2em] text-text-muted uppercase transition-colors duration-200 hover:text-text-primary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary"
+              >
+                <span className="relative flex h-10 w-px items-start overflow-hidden bg-subtle/60" aria-hidden="true">
+                  <span className="scroll-hint-line h-4 w-px bg-primary" />
+                </span>
+                <span>Lihat karya terpilih</span>
+              </a>
+              <p className="text-[11px] tracking-[0.2em] text-text-muted uppercase sm:hidden">
+                Yogyakarta, Indonesia
+              </p>
             </div>
           </div>
         </section>
@@ -652,7 +683,7 @@ export default function Home() {
         </section>
 
         <section id="work" className="scroll-mt-20 border-t border-subtle">
-          <div className="mx-auto flex min-h-[72svh] max-w-6xl flex-col justify-center px-6 py-16 sm:px-8 lg:px-12">
+          <div className="mx-auto max-w-6xl px-6 py-16 sm:px-8 lg:px-12 lg:py-20">
             <div className="flex items-end justify-between gap-6">
               <div>
                 <SectionLabel index="05" label="Featured Work" />
@@ -715,7 +746,7 @@ export default function Home() {
                   scrollToProject(Math.max(activeProjectIndex - 1, 0));
                 }
               }}
-              className="mt-8 flex snap-x snap-mandatory gap-5 overflow-x-auto pb-3 outline-none [scrollbar-width:none] focus-visible:ring-1 focus-visible:ring-primary/50 [&::-webkit-scrollbar]:hidden"
+              className="mt-8 flex snap-x snap-mandatory gap-6 overflow-x-auto pb-3 outline-none [scrollbar-width:none] focus-visible:ring-1 focus-visible:ring-primary/50 [&::-webkit-scrollbar]:hidden sm:gap-8"
             >
               {projects.map((project, index) => {
                 const isActive = index === activeProjectIndex;
@@ -726,40 +757,22 @@ export default function Home() {
                     ref={(node) => {
                       slideRefs.current[index] = node;
                     }}
-                    className="w-[88%] shrink-0 snap-start sm:w-[74%] lg:w-[72%]"
+                    className="w-[84%] shrink-0 snap-start sm:w-[56%] lg:w-[38%] xl:w-[34%]"
                   >
                     <button
                       type="button"
                       onClick={(event) => openProject(project, index, event.currentTarget)}
                       aria-label={`Buka detail proyek ${project.title}`}
-                      className={`group block w-full text-left focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary ${
-                        isActive ? "" : ""
-                      }`}
+                      className="group block w-full text-left focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary"
                     >
-                      <div className="overflow-hidden border border-subtle/80 transition-colors duration-300 group-hover:border-primary/50 group-focus-visible:border-primary/60">
-                        <ProjectImage
-                          project={project}
-                          sizes="(min-width: 1024px) 58vw, (min-width: 640px) 74vw, 88vw"
-                        />
-                      </div>
-                      <div className="mt-4 flex items-center justify-between gap-4">
-                        <h3 className="font-display text-2xl font-semibold tracking-tight text-text-primary uppercase transition-colors duration-200 group-hover:text-primary group-focus-visible:text-primary sm:text-3xl">
-                          {project.title}
-                        </h3>
-                        <span
-                          className={`h-px w-10 shrink-0 transition-all duration-300 group-hover:w-14 group-hover:bg-primary ${
-                            isActive ? "bg-primary/70" : "bg-subtle"
-                          }`}
-                          aria-hidden="true"
-                        />
-                      </div>
+                      <ProjectFolder project={project} index={index} isActive={isActive} />
                     </button>
                   </article>
                 );
               })}
             </div>
 
-            <div className="mt-5 flex items-center justify-between gap-6">
+            <div className="mt-6 flex items-center justify-between gap-6">
               <div className="flex items-center gap-2" aria-label="Posisi carousel">
                 {projects.map((project, index) => (
                   <button
