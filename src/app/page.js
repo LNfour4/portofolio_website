@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { projects } from "@/data/projects";
+import { techStack } from "@/data/techStack";
 
 const navItems = [
   { label: "Home", href: "#home" },
@@ -28,20 +29,7 @@ const focusAreas = [
   },
 ];
 
-const stackGroups = [
-  {
-    label: "Languages",
-    items: ["HTML", "CSS", "JavaScript"],
-  },
-  {
-    label: "Frameworks",
-    items: ["Next.js", "React", "Tailwind CSS"],
-  },
-  {
-    label: "Tools",
-    items: ["Git", "VS Code"],
-  },
-];
+
 
 function ProjectPreview({ project, sizes, className = "" }) {
   return (
@@ -656,22 +644,45 @@ export default function Home() {
                   Teknologi
                 </h2>
                 <p className="mt-5 max-w-xs text-sm leading-6 text-text-muted">
-                  Tools yang saya pakai untuk belajar dan membangun proyek web.
+                  Teknologi yang saya pakai untuk belajar dan membangun proyek web.
                 </p>
               </div>
-              <div className="grid gap-10 sm:grid-cols-3 sm:gap-8">
-                {stackGroups.map((group) => (
-                  <div key={group.label}>
-                    <p className="border-b border-subtle pb-4 text-xs tracking-[0.18em] text-text-muted uppercase">
-                      {group.label}
-                    </p>
-                    <ul className="mt-4 space-y-3">
+
+              <div className="space-y-10">
+                {techStack.map((group, groupIndex) => (
+                  <div key={group.category}>
+                    <div className="flex items-center gap-4">
+                      <p className="text-[11px] tracking-[0.2em] text-text-muted uppercase">
+                        {group.category}
+                      </p>
+                      <span className="h-px flex-1 bg-subtle/70" aria-hidden="true" />
+                    </div>
+                    <ul
+                      className={`mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:gap-4 ${
+                        groupIndex === 1
+                          ? "xl:grid-cols-3"
+                          : "xl:grid-cols-4"
+                      }`}
+                    >
                       {group.items.map((item) => (
-                        <li
-                          key={item}
-                          className="text-base leading-7 text-text-secondary"
-                        >
-                          {item}
+                        <li key={item.name}>
+                          <div
+                            tabIndex={0}
+                            className="group flex min-h-[132px] flex-col items-center justify-center rounded-sm border border-subtle/80 bg-[#171717] px-4 py-6 text-center outline-none transition-colors duration-200 hover:border-primary/40 focus-visible:border-primary/60 focus-visible:ring-1 focus-visible:ring-primary/50"
+                          >
+                            <div className="flex h-11 w-11 items-center justify-center sm:h-12 sm:w-12">
+                              <Image
+                                src={item.logo}
+                                alt={item.name}
+                                width={44}
+                                height={44}
+                                className="h-10 w-10 object-contain opacity-70 brightness-0 invert transition-all duration-300 group-hover:opacity-100 group-hover:[filter:invert(53%)_sepia(34%)_saturate(1095%)_hue-rotate(338deg)_brightness(93%)_contrast(91%)] group-focus-visible:opacity-100 group-focus-visible:[filter:invert(53%)_sepia(34%)_saturate(1095%)_hue-rotate(338deg)_brightness(93%)_contrast(91%)] sm:h-11 sm:w-11"
+                              />
+                            </div>
+                            <p className="mt-4 text-sm leading-5 text-text-secondary transition-colors duration-200 group-hover:text-text-primary group-focus-visible:text-text-primary">
+                              {item.name}
+                            </p>
+                          </div>
                         </li>
                       ))}
                     </ul>
