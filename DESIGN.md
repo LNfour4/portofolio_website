@@ -3,7 +3,7 @@
 ## Muhammad Abid Atharmaja — Personal Portfolio
 
 **Document:** DESIGN.md
-**Version:** 1.1
+**Version:** 1.2
 **Status:** Design Specification
 **Product:** Personal Portfolio Website
 **Owner:** Muhammad Abid Atharmaja
@@ -91,7 +91,7 @@ This section is mandatory for every agent working on the interface.
 - Excessive bordered containers.
 - Unnecessary code breadcrumbs.
 - Excessive dividers.
-- Repeated eyebrow labels above every heading.
+- Eyebrow text, overline, dan label kecil di atas atau di depan judul, serta garis lurus dekoratif di samping atau dekat teks, label, judul, atau tombol.
 - Excessive numbered sections.
 - Unnecessary UI controls.
 
@@ -141,15 +141,15 @@ The visual identity uses papaya orange, carbon black, and warm neutral tones.
 
 | Token          | Hex     | Usage                                 |
 | -------------- | ------- | ------------------------------------- |
-| Primary Orange | #FF8000 | Primary accents and important actions |
-| Deep Black     | #0D0D0D | Main background                       |
-| Carbon         | #171717 | Secondary surfaces                    |
-| Warm White     | #F3F0EA | Primary text                          |
+| Primary Orange | #D66B27 | Primary accents and important actions |
+| Deep Black     | #101010 | Main background                       |
+| Carbon         | #181817 | Secondary surfaces                    |
+| Warm White     | #EAE5DC | Primary text                          |
 | Soft Grey      | #A6A29B | Secondary text                        |
-| Muted Grey     | #8C8882 | Supporting information                |
+| Muted Grey     | #8a8681 | Supporting information                |
 | Subtle Grey    | #292929 | Subtle surfaces and separators        |
 
-Catatan kontras: Muted Grey `#8C8882` memiliki rasio kontras sekitar 5,5:1 di atas Deep Black dan sekitar 5,1:1 di atas Carbon (perkiraan, minimum untuk teks kecil adalah 4,5:1). Jangan menggelapkan warna ini.
+Catatan kontras: Muted Grey `#8a8681` memiliki rasio kontras sekitar 5,1:1 di atas Deep Black dan sekitar 4,8:1 di atas Carbon (perkiraan, minimum untuk teks kecil adalah 4,5:1). Jangan menggelapkan warna ini.
 
 ## 3.2 Color Hierarchy
 
@@ -233,7 +233,7 @@ Avoid using too many font families.
 
 | Element         | Suggested Size  | Weight  |
 | --------------- | --------------- | ------- |
-| Hero Heading    | 64–96px desktop | 600–700 |
+| Hero Heading    | 56–120px desktop | 600     |
 | Section Heading | 36–52px         | 600     |
 | Page Heading    | 44–64px         | 600     |
 | Project Title   | 24–32px         | 600     |
@@ -248,7 +248,8 @@ These are starting values. Responsive scaling is required.
 - Use strong size contrast to establish hierarchy.
 - Keep paragraph line lengths comfortable.
 - Avoid overly long text blocks.
-- Use uppercase selectively.
+- Use uppercase selectively, mainly for display headings and the wordmark.
+- Small labels and metadata use sentence case with letter spacing at or below `0.04em`.
 - Do not use letter spacing excessively.
 - Avoid decorative italic text unless it serves a clear purpose.
 - Never reduce readability to achieve a particular aesthetic.
@@ -778,12 +779,12 @@ Implement reusable design tokens using CSS variables.
 
 ```css
 :root {
-  --color-primary: #FF8000;
-  --color-background: #0D0D0D;
-  --color-surface: #171717;
-  --color-text-primary: #F3F0EA;
+  --color-primary: #D66B27;
+  --color-background: #101010;
+  --color-surface: #181817;
+  --color-text-primary: #EAE5DC;
   --color-text-secondary: #A6A29B;
-  --color-text-muted: #8C8882;
+  --color-text-muted: #8a8681;
   --color-subtle: #292929;
 }
 ```
@@ -862,4 +863,4 @@ When a visual choice conflicts with usability, accessibility, or performance, pr
 **END OF DESIGN SPECIFICATION**
 
 Project: Muhammad Abid Atharmaja Personal Portfolio
-Document Version: 1.1
+Document Version: 1.2
