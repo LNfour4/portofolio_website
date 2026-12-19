@@ -56,68 +56,11 @@ function ScrollProgress() {
   return <div className="scroll-progress" aria-hidden="true" />;
 }
 
-function TypedHeading({ as: Tag = "h2", text, className = "", startDelay = 0 }) {
-  const ref = useRef(null);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (reduceMotion) return;
-    el.classList.add("typed-ready");
-    let timeout = 0;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          if (entry.isIntersecting) {
-            observer.disconnect();
-            timeout = window.setTimeout(() => {
-              el.classList.add("typed-run");
-              const total = Number(el.dataset.totalChars || 0);
-              const doneMs = startDelay + total * 40 + 1100;
-              window.setTimeout(() => {
-                el.classList.add("typed-done");
-                el.classList.remove("typed-run");
-              }, doneMs);
-            }, startDelay);
-          }
-        });
-      },
-      { threshold: 0.4 }
-    );
-    observer.observe(el);
-    return () => {
-      observer.disconnect();
-      window.clearTimeout(timeout);
-    };
-  }, [startDelay]);
-
-  const words = text.split(" ");
-  const charsBeforeWord = words.map((_, i) => words.slice(0, i).join(" ").length + (i > 0 ? 1 : 0));
-  return (
-    <Tag ref={ref} aria-label={text} className={className} data-total-chars={text.replace(/ /g, "").length}>
-      {words.map((word, wordIndex) => {
-        const base = charsBeforeWord[wordIndex];
-        const chars = word.split("");
-        return (
-          <span key={`${word}-${wordIndex}`} className="typed-word" aria-hidden="true">
-            {chars.map((char, i) => {
-              const delay = (base + i) * 40;
-              return (
-                <span key={`${wordIndex}-${i}`} className="typed-char" aria-hidden="true" style={{ "--char-delay": `${delay}ms` }}>
-                  {char}
-                </span>
-              );
-            })}
-            {wordIndex < words.length - 1 ? <span className="typed-char" aria-hidden="true" style={{ "--char-delay": `${(base + word.length) * 40}ms` }}>&nbsp;</span> : null}
-          </span>
-        );
-      })}
-      <span className="typed-cursor" aria-hidden="true" />
-    </Tag>
-  );
+function TypedHeading({ as: Tag = "h2", text, className = "" }) {
+  return <Tag className={className}>{text}</Tag>;
 }
 
-function Reveal({ as: Tag = "div", className = "", children, delay = 0, y = 40 }) {
+function Reveal({ as: Tag = "div", className = "", children, delay = 0 }) {
   const ref = useRef(null);
   useEffect(() => {
     const el = ref.current;
@@ -125,71 +68,24 @@ function Reveal({ as: Tag = "div", className = "", children, delay = 0, y = 40 }
     const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (reduceMotion) return;
     el.classList.add("reveal-ready");
-    el.style.setProperty("--p", "0");
-    el.style.setProperty("--reveal-y", `${y}px`);
     el.style.transitionDelay = `${delay}ms`;
-    let raf = 0;
-    let listening = false;
-
-    const compute = () => {
-      raf = 0;
-      const rect = el.getBoundingClientRect();
-      const vh = window.innerHeight || 1;
-      if (rect.bottom <= 0 || rect.top >= vh) {
-        if (rect.top >= vh) {
-          el.style.setProperty("--p", "0");
-          el.dataset.revealState = "below";
-        }
-        return;
-      }
-      const start = vh * 0.9;
-      const end = vh * 0.35;
-      const t = (start - rect.top) / Math.max(1, start - end);
-      const p = Math.min(1, Math.max(0, t));
-      if (rect.top < vh * 0.12 && p >= 1) {
-        const exit = (rect.bottom - vh * 0.08) / Math.max(1, rect.height * 0.7);
-        const ep = Math.min(1, Math.max(0.25, exit));
-        el.style.setProperty("--p", String(ep));
-        el.dataset.revealState = "above";
-      } else {
-        el.style.setProperty("--p", String(p));
-        el.dataset.revealState = "in";
-      }
-    };
-
-    const onScroll = () => {
-      if (raf) return;
-      raf = window.requestAnimationFrame(compute);
-    };
-
-    const observer = new IntersectionObserver((entries) => {
-      entries.forEach((entry) => {
-        if (entry.isIntersecting || entry.boundingClientRect.top < window.innerHeight) {
-          compute();
-          if (!listening) {
-            listening = true;
-            window.addEventListener("scroll", onScroll, { passive: true });
-            window.addEventListener("resize", onScroll);
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add("is-visible");
+            observer.unobserve(entry.target);
           }
-        } else if (entry.boundingClientRect.top >= window.innerHeight) {
-          el.style.setProperty("--p", "0");
-          el.dataset.revealState = "below";
-        }
-      });
-    }, { threshold: [0, 0.15, 0.5] });
-
+        });
+      },
+      { threshold: 0.12, rootMargin: "0px 0px -8% 0px" }
+    );
     observer.observe(el);
-    compute();
     return () => {
       observer.disconnect();
-      if (listening) {
-        window.removeEventListener("scroll", onScroll);
-        window.removeEventListener("resize", onScroll);
-      }
-      if (raf) window.cancelAnimationFrame(raf);
       el.style.transitionDelay = "";
     };
-  }, [delay, y]);
+  }, [delay]);
 
   return <Tag ref={ref} className={`reveal ${className}`.trim()}>{children}</Tag>;
 }
@@ -345,14 +241,14 @@ function slotStyle(slot, reduceMotion) {
   const abs = Math.abs(slot);
   if (reduceMotion) {
     if (slot === 0) return { transform: "translate(-50%, -50%)", opacity: 1, zIndex: 30, filter: "none" };
-    if (abs === 1) return { transform: `translate(-50%, -50%) translateX(${slot * 260}px)`, opacity: 0.45, zIndex: 20, filter: "saturate(0.35) brightness(0.55)" };
+    if (abs === 1) return { transform: `translate(-50%, -50%) translateX(${slot * 240}px)`, opacity: 0.5, zIndex: 20, filter: "none" };
     return { transform: "translate(-50%, -50%)", opacity: 0, zIndex: 0, filter: "none", pointerEvents: "none" };
   }
   return {
     transform: slotTransform(slot),
-    opacity: slot === 0 ? 1 : abs === 1 ? 0.42 : 0.18,
+    opacity: slot === 0 ? 1 : abs === 1 ? 0.55 : 0.2,
     zIndex: slot === 0 ? 30 : abs === 1 ? 20 : 10,
-    filter: slot === 0 ? "none" : abs === 1 ? "saturate(0.35) brightness(0.62)" : "saturate(0.1) brightness(0.4) blur(0.5px)",
+    filter: slot === 0 ? "none" : abs === 1 ? "saturate(0.4) brightness(0.72)" : "saturate(0.2) brightness(0.5)",
     pointerEvents: abs > 1 ? "none" : "auto",
   };
 }
@@ -499,7 +395,7 @@ function ProjectCarousel({ onOpen }) {
 
 function AboutPhoto({ src, alt }) {
   const ref = useRef(null);
-  const [broken, setBroken] = useState(false);
+  const hasPhoto = Boolean(src) && src !== "/about/abid.jpg";
   const reduceMotion = usePrefersReducedMotion();
 
   const onMove = (event) => {
@@ -517,13 +413,13 @@ function AboutPhoto({ src, alt }) {
   return (
     <div ref={ref} className="about-photo-card relative aspect-[4/5] w-full max-w-[420px] overflow-hidden border border-subtle/80 bg-surface" onMouseMove={onMove} onMouseLeave={onLeave}>
       <div className="pointer-events-none absolute inset-0 z-10 bg-[linear-gradient(180deg,rgba(243,240,234,0.04),transparent_28%,transparent_72%,rgba(13,13,13,0.28))]" aria-hidden="true" />
-      {!broken ? (
-        <Image src={src} alt={alt} fill className="object-cover grayscale saturate-0 contrast-[1.05]" sizes="(min-width: 1024px) 32vw, 92vw" onError={() => setBroken(true)} />
+      {hasPhoto ? (
+        <Image src={src} alt={alt} fill className="object-cover grayscale saturate-0 contrast-[1.05]" sizes="(min-width: 1024px) 32vw, 92vw" />
       ) : (
         <div className="absolute inset-0 flex items-end bg-[linear-gradient(160deg,#1b1b1b_0%,#111111_55%,#171310_100%)] p-6">
-          <div>
+          <div aria-label={alt} role="img">
             <p className="text-[12px] tracking-[0.08em] text-text-muted">Foto profil</p>
-            <p className="mt-2 text-sm leading-6 text-text-secondary">Simpan foto di <span className="text-text-primary">public/about/abid.jpg</span></p>
+            <p className="mt-2 text-sm leading-6 text-text-secondary">Foto akan ditampilkan saat aset tersedia.</p>
           </div>
         </div>
       )}
@@ -531,11 +427,10 @@ function AboutPhoto({ src, alt }) {
   );
 }
 
-function TechLogo({ slug, name }) {
+function TechLogo({ logo, name }) {
   return (
     <span className="flex h-10 w-10 items-center justify-center border border-subtle/70 bg-background text-text-primary" aria-hidden="true">
-      {/* eslint-disable-next-line @next/next/no-img-element -- simpleicons CDN SVG; next/image remote config not required */}
-      <img src={`https://cdn.simpleicons.org/${slug}/F3F0EA`} alt="" width="20" height="20" loading="lazy" decoding="async" className="h-5 w-5 opacity-85" />
+      <Image src={logo} alt="" width={20} height={20} className="h-5 w-5 opacity-85 brightness-0 invert" />
     </span>
   );
 }
@@ -550,7 +445,6 @@ function EducationTimeline() {
     const list = listRef.current;
     if (!section || !list) return;
     const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (!reduceMotion) list.classList.add("timeline-ready");
     const items = Array.from(list.querySelectorAll("[data-timeline-id]"));
     let raf = 0;
 
@@ -567,18 +461,17 @@ function EducationTimeline() {
     };
 
     const onScroll = () => { if (raf) return; raf = window.requestAnimationFrame(updateProgress); };
-    updateProgress();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("resize", onScroll);
 
     if (reduceMotion) {
       items.forEach((item) => item.classList.add("is-visible", "is-active"));
-      return () => {
-        if (raf) window.cancelAnimationFrame(raf);
-        window.removeEventListener("scroll", onScroll);
-        window.removeEventListener("resize", onScroll);
-      };
+      section.style.setProperty("--timeline-progress", "1");
+      return;
     }
+
+    list.classList.add("timeline-ready");
+    updateProgress();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll);
 
     const observer = new IntersectionObserver((entries) => {
       entries.forEach((entry) => { if (entry.isIntersecting) entry.target.classList.add("is-visible"); });
@@ -659,7 +552,7 @@ function DreamUniversitySection() {
         <div className="grid gap-10 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] lg:items-end">
           <div>
             <p data-dream-reveal style={{ transitionDelay: "0ms" }} className="dream-reveal text-[13px] font-medium tracking-[0.02em] text-text-secondary">Universitas impian</p>
-            <TypedHeading as="h2" text={dreamUniversity.name} startDelay={120} className="mt-4 max-w-4xl font-display text-4xl font-semibold leading-[0.92] tracking-tight text-text-primary uppercase sm:text-5xl lg:text-6xl" />
+            <TypedHeading as="h2" text={dreamUniversity.name} className="mt-4 max-w-4xl font-display text-4xl font-semibold leading-[0.92] tracking-tight text-text-primary uppercase sm:text-5xl lg:text-6xl" />
             <div data-dream-reveal style={{ transitionDelay: "160ms" }} className="dream-reveal mt-8 h-px w-full max-w-xl bg-subtle/70" aria-hidden="true" />
             <p data-dream-reveal style={{ transitionDelay: "220ms" }} className="dream-reveal mt-6 max-w-xl text-base leading-8 text-text-secondary sm:text-lg">{dreamUniversity.note}</p>
             <p data-dream-reveal style={{ transitionDelay: "320ms" }} className="dream-reveal mt-10 text-[12px] tracking-[0.06em] text-text-muted">{dreamUniversity.label}</p>
@@ -752,7 +645,7 @@ export default function Home() {
           <div className="mx-auto grid max-w-6xl gap-12 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,0.7fr)] lg:items-end">
             <div className="max-w-4xl">
               <p className="hero-reveal text-sm tracking-[0.02em] text-text-secondary [animation-delay:40ms]">Portfolio / 2026</p>
-              <h1 id="hero-heading" className="hero-reveal mt-5 max-w-4xl font-display text-5xl font-semibold leading-[0.92] tracking-tight text-balance text-text-primary uppercase [animation-delay:120ms] sm:text-7xl lg:text-[6.25rem]">
+              <h1 id="hero-heading" className="hero-reveal mt-5 max-w-4xl font-display text-[2.6rem] font-semibold leading-[0.92] tracking-tight text-balance text-text-primary uppercase [animation-delay:120ms] sm:text-7xl lg:text-[6.25rem]">
                 Muhammad Abid <span className="text-primary">Atharmaja</span>
               </h1>
               <p className="hero-reveal mt-8 max-w-2xl text-base leading-7 text-text-secondary [animation-delay:220ms] sm:text-lg">
@@ -832,14 +725,14 @@ export default function Home() {
               </div>
             </Reveal>
             <ul className="mt-10 grid grid-cols-2 gap-px border border-subtle/60 bg-subtle/60 sm:grid-cols-3 lg:grid-cols-5">
-              {techStack.map((tech, index) => (
+              {techStack.flatMap((group) => group.items.map((item) => ({ ...item, category: group.category }))).map((tech, index) => (
                 <li key={tech.name} className="bg-background">
-                  <Reveal delay={index * 35} className="h-full">
+                  <Reveal delay={Math.min(index * 35, 280)} className="h-full">
                     <div className="group flex h-full min-h-[132px] flex-col justify-between bg-background px-5 py-5 transition-[background-color,transform] duration-200 hover:-translate-y-0.5 hover:bg-surface/70">
-                      <TechLogo slug={tech.slug} name={tech.name} />
+                      <TechLogo logo={tech.logo} name={tech.name} />
                       <div className="mt-8">
                         <p className="font-display text-xl font-semibold tracking-tight text-text-primary">{tech.name}</p>
-                        <p className="mt-2 text-[13px] leading-5 text-text-muted">{tech.note}</p>
+                        <p className="mt-2 text-[13px] leading-5 text-text-muted">{tech.category}</p>
                       </div>
                     </div>
                   </Reveal>

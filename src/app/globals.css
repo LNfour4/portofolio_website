@@ -80,73 +80,22 @@ body {
   pointer-events: none;
 }
 
-.typed-word {
-  display: inline-block;
-  white-space: nowrap;
-}
-
-.typed-char {
-  display: inline-block;
-}
-
-.typed-cursor {
-  display: inline-block;
-  width: 0.08em;
-  height: 0.82em;
-  margin-left: 0.08em;
-  vertical-align: -0.06em;
-  background: var(--color-primary);
-  opacity: 0;
-}
-
-.typed-ready .typed-char {
-  opacity: 0;
-}
-
-.typed-ready.typed-run .typed-char {
-  opacity: 1;
-  transition-property: opacity;
-  transition-duration: 1ms;
-  transition-timing-function: linear;
-  transition-delay: var(--char-delay, 0ms);
-}
-
-.typed-ready.typed-run .typed-cursor {
-  opacity: 1;
-  animation: cursor-blink 700ms steps(1, end) infinite;
-}
-
-.typed-ready.typed-done .typed-cursor {
-  animation: cursor-fade 900ms ease forwards;
-}
-
-@keyframes cursor-blink {
-  0%, 50% { opacity: 1; }
-  50.01%, 100% { opacity: 0; }
-}
-
-@keyframes cursor-fade {
-  from { opacity: 1; }
-  to { opacity: 0; }
-}
-
 .reveal {
   opacity: 1;
   transform: none;
 }
 
 .reveal-ready {
-  opacity: var(--p, 1);
-  transform: translateY(calc((1 - var(--p, 1)) * 40px)) scale(calc(0.97 + (var(--p, 1) * 0.03)));
+  opacity: 0;
+  transform: translateY(18px);
   transition-property: opacity, transform;
-  transition-duration: 220ms;
+  transition-duration: 420ms;
   transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
-  will-change: opacity, transform;
 }
 
-.reveal-ready[data-reveal-state="above"] {
-  opacity: max(0.25, calc(var(--p, 1) * 0.45));
-  transform: translateY(calc((var(--p, 1) - 1) * 24px)) scale(calc(0.985 + (var(--p, 1) * 0.015)));
+.reveal-ready.is-visible {
+  opacity: 1;
+  transform: translateY(0);
 }
 
 .timeline-item {
@@ -250,6 +199,12 @@ body {
   }
 }
 
+@media (max-width: 767px) {
+  .carousel-item {
+    transition-duration: 420ms;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
@@ -263,7 +218,7 @@ body {
     transition-delay: 0ms !important;
   }
   .reveal-ready,
-  .reveal-ready[data-reveal-state="above"],
+  .reveal-ready.is-visible,
   .dream-reveal-ready,
   .dream-reveal-ready.is-visible,
   .timeline-ready .timeline-item,
@@ -271,11 +226,5 @@ body {
   .timeline-ready .timeline-item.is-active {
     opacity: 1 !important;
     transform: none !important;
-  }
-  .typed-ready .typed-char {
-    opacity: 1 !important;
-  }
-  .typed-cursor {
-    display: none !important;
   }
 }
