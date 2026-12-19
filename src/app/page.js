@@ -57,7 +57,91 @@ function ScrollProgress() {
 }
 
 function TypedHeading({ as: Tag = "h2", text, className = "" }) {
-  return <Tag className={className}>{text}</Tag>;
+  const ref = useRef(null);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduceMotion) return;
+
+    const textEl = el.querySelector("[data-typed-text]");
+    const caretEl = el.querySelector("[data-typed-caret]");
+    if (!textEl || !caretEl) return;
+
+    let played = false;
+    let raf = 0;
+    let start = 0;
+    const total = Math.max(1, text.length);
+    const duration = Math.min(1200, Math.max(650, total * 22));
+
+    const finish = () => {
+      textEl.style.clipPath = "";
+      caretEl.classList.remove("typed-caret-run");
+      caretEl.classList.add("typed-caret-done");
+      caretEl.style.left = "";
+    };
+
+    const tick = (now) => {
+      if (!start) start = now;
+      const t = Math.min(1, (now - start) / duration);
+      const pct = t * 100;
+      textEl.style.clipPath = `inset(0 ${100 - pct}% 0 0)`;
+      caretEl.style.left = `${pct}%`;
+      if (t < 1) {
+        raf = window.requestAnimationFrame(tick);
+      } else {
+        window.setTimeout(finish, 180);
+      }
+    };
+
+    const begin = () => {
+      if (played) return;
+      played = true;
+      caretEl.classList.add("typed-caret-run");
+      const startPct = Math.min(10, 100 / total);
+      textEl.style.clipPath = `inset(0 ${100 - startPct}% 0 0)`;
+      caretEl.style.left = `${startPct}%`;
+      start = 0;
+      raf = window.requestAnimationFrame((now) => {
+        start = now - (startPct / 100) * duration;
+        tick(now);
+      });
+    };
+
+    const rect = el.getBoundingClientRect();
+    const initiallyVisible = rect.top < window.innerHeight && rect.bottom > 0;
+    if (initiallyVisible) {
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            observer.disconnect();
+            begin();
+          }
+        });
+      },
+      { threshold: 0.01, rootMargin: "0px 0px 15% 0px" }
+    );
+
+    observer.observe(el);
+    return () => {
+      observer.disconnect();
+      if (raf) window.cancelAnimationFrame(raf);
+    };
+  }, [text]);
+
+  return (
+    <Tag ref={ref} className={className}>
+      <span className="typed-wrap">
+        <span data-typed-text className="typed-text">{text}</span>
+        <span data-typed-caret className="typed-caret" aria-hidden="true" />
+      </span>
+    </Tag>
+  );
 }
 
 function Reveal({ as: Tag = "div", className = "", children, delay = 0 }) {
@@ -67,18 +151,30 @@ function Reveal({ as: Tag = "div", className = "", children, delay = 0 }) {
     if (!el) return;
     const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (reduceMotion) return;
+
+    const reveal = () => {
+      el.classList.add("is-visible");
+    };
+
+    const rect = el.getBoundingClientRect();
+    const inView = rect.top < window.innerHeight && rect.bottom > 0;
+    if (inView) {
+      return;
+    }
+
     el.classList.add("reveal-ready");
     el.style.transitionDelay = `${delay}ms`;
+
     const observer = new IntersectionObserver(
       (entries) => {
         entries.forEach((entry) => {
           if (entry.isIntersecting) {
-            entry.target.classList.add("is-visible");
+            reveal();
             observer.unobserve(entry.target);
           }
         });
       },
-      { threshold: 0.12, rootMargin: "0px 0px -8% 0px" }
+      { threshold: 0.01, rootMargin: "0px 0px 10% 0px" }
     );
     observer.observe(el);
     return () => {

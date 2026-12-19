@@ -80,6 +80,46 @@ body {
   pointer-events: none;
 }
 
+.typed-wrap {
+  position: relative;
+  display: inline;
+}
+
+.typed-text {
+  display: inline;
+}
+
+.typed-caret {
+  display: none;
+  position: absolute;
+  top: 0.08em;
+  bottom: 0.08em;
+  width: 0.08em;
+  margin-left: 0.04em;
+  background: var(--color-primary);
+  pointer-events: none;
+}
+
+.typed-caret-run {
+  display: inline-block;
+  animation: typed-caret-blink 700ms steps(1, end) infinite;
+}
+
+.typed-caret-done {
+  display: inline-block;
+  animation: typed-caret-fade 700ms ease forwards;
+}
+
+@keyframes typed-caret-blink {
+  0%, 50% { opacity: 1; }
+  50.01%, 100% { opacity: 0; }
+}
+
+@keyframes typed-caret-fade {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
 .reveal {
   opacity: 1;
   transform: none;
