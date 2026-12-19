@@ -1,12 +1,12 @@
-@import "tailwindcss";
+﻿@import "tailwindcss";
 
 :root {
-  --color-primary: #d66b27;
-  --color-background: #101010;
-  --color-surface: #181817;
-  --color-text-primary: #eae5dc;
+  --color-primary: #ff8000;
+  --color-background: #0d0d0d;
+  --color-surface: #171717;
+  --color-text-primary: #f3f0ea;
   --color-text-secondary: #a6a29b;
-  --color-text-muted: #8a8681;
+  --color-text-muted: #8c8882;
   --color-subtle: #292929;
 }
 
@@ -48,8 +48,8 @@ body {
 }
 
 ::selection {
-  background: rgba(214, 107, 39, 0.28);
-  color: #eae5dc;
+  background: rgba(255, 128, 0, 0.28);
+  color: #f3f0ea;
 }
 
 @keyframes hero-rise {
@@ -67,25 +67,84 @@ body {
   animation: hero-rise 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-.rotary-ring {
-  transform-box: view-box;
-  transform-origin: 50% 50%;
-  transition: transform 520ms cubic-bezier(0.22, 1, 0.36, 1);
+.timeline-item {
+  opacity: 1;
+  transform: translateY(0);
 }
 
-.rotary-ring-inner {
-  transition-duration: 640ms;
-}
-
-.rotary-ring-offset {
-  transition-duration: 440ms;
-  transition-delay: 40ms;
-}
-
-.achievement-panel {
+.timeline-ready .timeline-item {
+  opacity: 0.35;
+  transform: translateY(14px);
   transition-property: opacity, transform;
   transition-duration: 420ms;
   transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.timeline-ready .timeline-item.is-visible {
+  opacity: 0.72;
+  transform: translateY(0);
+}
+
+.timeline-ready .timeline-item.is-active {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.timeline-progress-fill {
+  transform-origin: top;
+  transform: scaleY(var(--timeline-progress, 0));
+}
+
+.dream-reveal {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.dream-reveal-ready {
+  opacity: 0;
+  transform: translateY(14px);
+  transition-property: opacity, transform;
+  transition-duration: 520ms;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.dream-reveal-ready.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.carousel-stage {
+  perspective: 1200px;
+}
+
+.carousel-item {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: min(72vw, 420px);
+  transform-style: preserve-3d;
+  transition-property: transform, opacity, filter;
+  transition-duration: 650ms;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform, opacity;
+}
+
+.carousel-tray-tick {
+  transition-property: stroke, stroke-opacity, stroke-width;
+  transition-duration: 420ms;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (min-width: 768px) {
+  .carousel-item {
+    width: min(44vw, 430px);
+  }
+}
+
+@media (min-width: 1280px) {
+  .carousel-item {
+    width: min(34vw, 460px);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -99,5 +158,13 @@ body {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     transition-delay: 0ms !important;
+  }
+  .timeline-ready .timeline-item,
+  .timeline-ready .timeline-item.is-visible,
+  .timeline-ready .timeline-item.is-active,
+  .dream-reveal-ready,
+  .dream-reveal-ready.is-visible {
+    opacity: 1 !important;
+    transform: none !important;
   }
 }
