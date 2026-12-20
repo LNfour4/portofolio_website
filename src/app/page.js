@@ -77,7 +77,7 @@ function ScrollProgress() {
   return <div className="scroll-progress" aria-hidden="true" />;
 }
 
-function TypedHeading({ as: Tag = "h2", text, className = "" }) {
+function TypedHeading({ as: Tag = "h2", text, className = "", id }) {
   const ref = useRef(null);
 
   useEffect(() => {
@@ -286,7 +286,7 @@ function TypedHeading({ as: Tag = "h2", text, className = "" }) {
   let charIndex = -1;
 // animasi ketikz //
   return (
-    <Tag ref={ref} className={className} aria-label={text}>
+    <Tag ref={ref} id={id} className={className} aria-label={text}>
       <span className="typed-wrap" aria-hidden="true">
         {tokens.map((token, tokenIndex) => {
           const isSpaceOnly = /^\s+$/.test(token);
@@ -961,43 +961,150 @@ function EducationTimeline() {
 
 function DreamUniversitySection() {
   const [imageBroken, setImageBroken] = useState(false);
+  const panelRef = useRef(null);
+  const parallaxRef = useRef(null);
+  const mediaRef = useRef(null);
+  const rafRef = useRef(0);
+  const reduceMotion = usePrefersReducedMotion();
+
+  const infoLine = [dreamUniversity.target, dreamUniversity.major].filter(Boolean).join(" · ");
+  const hasQuote = Boolean(dreamUniversity.quote && dreamUniversity.quote.trim());
+  const hasImage = Boolean(dreamUniversity.imageSrc && dreamUniversity.imageSrc.trim()) && !imageBroken;
+
+  useEffect(() => {
+    const panel = panelRef.current;
+    const parallax = parallaxRef.current;
+    const media = mediaRef.current;
+    if (!panel) return;
+    ensureScrollDir();
+
+    if (reduceMotion) {
+      panel.style.opacity = "1";
+      panel.style.transform = "none";
+      if (parallax) parallax.style.transform = "translate3d(0,0,0)";
+      if (media) { media.style.transform = "scale(1)"; media.style.transition = "none"; }
+      return;
+    }
+
+    panel.style.opacity = "0";
+    panel.style.transform = "translateY(40px)";
+
+    const setVisible = (dir) => {
+      const fromY = dir === "up" ? -40 : 40;
+      panel.style.transition = "none";
+      panel.style.opacity = "0";
+      panel.style.transform = `translateY(${fromY}px)`;
+      if (media) { media.style.transition = "none"; media.style.transform = "scale(1.12)"; }
+      void panel.offsetHeight;
+      panel.style.transition = "opacity 700ms cubic-bezier(0.22,1,0.36,1), transform 700ms cubic-bezier(0.22,1,0.36,1)";
+      panel.style.opacity = "1";
+      panel.style.transform = "translateY(0px)";
+      if (media) {
+        media.style.transition = "transform 1400ms cubic-bezier(0.22,1,0.36,1)";
+        media.style.transform = "scale(1)";
+      }
+    };
+
+    const setHidden = (dir) => {
+      const toY = dir === "down" ? -40 : 40;
+      panel.style.transition = "opacity 500ms cubic-bezier(0.22,1,0.36,1), transform 500ms cubic-bezier(0.22,1,0.36,1)";
+      panel.style.opacity = "0";
+      panel.style.transform = `translateY(${toY}px)`;
+    };
+
+    const io = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting && entry.intersectionRatio >= 0.2) setVisible(_scrollDir);
+        else if (!entry.isIntersecting || entry.intersectionRatio <= 0.05) {
+          const rect = entry.boundingClientRect;
+          const vh = window.innerHeight || 1;
+          if (rect.bottom <= 0) setHidden("down");
+          else if (rect.top >= vh) setHidden("up");
+        }
+      });
+    }, { threshold: [0, 0.05, 0.2] });
+    io.observe(panel);
+
+    let ticking = false;
+    const updateParallax = () => {
+      ticking = false;
+      rafRef.current = 0;
+      if (!panel || !parallax) return;
+      const rect = panel.getBoundingClientRect();
+      const vh = window.innerHeight || 1;
+      if (rect.bottom <= -40 || rect.top >= vh + 40) return;
+      const center = rect.top + rect.height / 2;
+      const rel = Math.max(-1, Math.min(1, (center - vh / 2) / (vh / 2 || 1)));
+      const shift = Math.max(-24, Math.min(24, rel * -24));
+      parallax.style.transform = `translate3d(0, ${shift.toFixed(2)}px, 0)`;
+    };
+    const onScroll = () => {
+      if (ticking) return;
+      ticking = true;
+      rafRef.current = window.requestAnimationFrame(updateParallax);
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll);
+    updateParallax();
+
+    return () => {
+      io.disconnect();
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onScroll);
+      if (rafRef.current) window.cancelAnimationFrame(rafRef.current);
+    };
+  }, [reduceMotion, hasImage]);
+
   return (
     <section id="impian" aria-labelledby="impian-heading" className="border-t border-subtle/60 px-6 py-16 sm:py-20">
       <div className="mx-auto max-w-6xl">
-        <div className="grid gap-10 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] lg:items-end">
-          <div>
-            <Reveal>
-              <p className="section-marker"><span className="section-marker-index">06</span><span className="section-marker-label">Universitas impian</span></p>
-            </Reveal>
-            <Reveal delay={80}>
-              <TypedHeading as="h2" text={dreamUniversity.name} className="mt-4 max-w-4xl font-display text-4xl font-semibold leading-[0.92] tracking-tight text-text-primary uppercase sm:text-5xl lg:text-6xl" />
-            </Reveal>
-            <Reveal delay={140}><div className="mt-8 h-px w-full max-w-xl bg-subtle/70" aria-hidden="true" /></Reveal>
-            <Reveal delay={200}>
-              <p className="section-lead mt-6 text-base leading-8 text-text-secondary sm:text-lg">{dreamUniversity.note}</p>
-            </Reveal>
-            <Reveal delay={280}>
-              <p className="mt-10 text-[12px] tracking-[0.06em] text-text-muted">{dreamUniversity.label}</p>
-            </Reveal>
-          </div>
-          <Reveal delay={180} className="block">
-            <div className="border border-subtle/70 bg-surface/35 p-3 sm:p-4">
-              <div className="relative aspect-[4/3] overflow-hidden border border-subtle/60 bg-background">
-                {!imageBroken && dreamUniversity.image ? (
-                  <Image src={dreamUniversity.image} alt={dreamUniversity.imageAlt} fill className="object-cover grayscale saturate-0 contrast-[1.02] brightness-[0.78]" sizes="(min-width: 1024px) 42vw, 100vw" onError={() => setImageBroken(true)} />
-                ) : (
-                  <div className="absolute inset-0 bg-[linear-gradient(160deg,#1a1a1a_0%,#111111_45%,#181512_100%)]">
-                    <div className="absolute inset-0 bg-[repeating-linear-gradient(135deg,rgba(243,240,234,0.025)_0px,rgba(243,240,234,0.025)_1px,transparent_1px,transparent_10px)]" aria-hidden="true" />
-                    <div className="absolute inset-x-0 bottom-0 h-px bg-primary/50" aria-hidden="true" />
-                  </div>
-                )}
-                <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,transparent_35%,rgba(13,13,13,0.72)_100%)]" aria-hidden="true" />
-                <div className="absolute bottom-0 left-0 right-0 p-5 sm:p-6">
-                  <p className="font-display text-2xl font-semibold uppercase tracking-tight text-text-primary sm:text-3xl">{dreamUniversity.shortName}</p>
+        <Reveal>
+          <p className="section-marker"><span className="section-marker-index">06</span><span className="section-marker-label">Universitas Impian</span></p>
+        </Reveal>
+        <div
+          ref={panelRef}
+          className="dream-panel relative mt-6 overflow-hidden rounded-[12px] border border-subtle bg-surface"
+          style={{ minHeight: "420px", height: "clamp(420px, 62vh, 620px)" }}
+        >
+          <div ref={parallaxRef} className="absolute inset-x-0 -top-[8%] h-[116%] will-change-transform" style={{ transform: "translate3d(0,0,0)" }} aria-hidden="true">
+            <div ref={mediaRef} className="absolute inset-0" style={{ transform: "scale(1)" }}>
+              {hasImage ? (
+                <Image
+                  src={dreamUniversity.imageSrc}
+                  alt=""
+                  fill
+                  priority={false}
+                  className="object-cover"
+                  style={{ objectPosition: dreamUniversity.imagePosition || "center" }}
+                  sizes="(min-width: 1152px) 1152px, 100vw"
+                  onError={() => setImageBroken(true)}
+                />
+              ) : (
+                <div className="absolute inset-0 bg-surface">
+                  <div className="absolute inset-0 bg-[repeating-linear-gradient(135deg,rgba(243,240,234,0.025)_0px,rgba(243,240,234,0.025)_1px,transparent_1px,transparent_10px)]" />
                 </div>
-              </div>
+              )}
             </div>
-          </Reveal>
+          </div>
+          <div className="absolute inset-0 bg-[rgba(13,13,13,0.65)]" aria-hidden="true" />
+          <div className="relative z-10 flex h-full flex-col items-center justify-center px-6 py-10 text-center sm:px-10">
+            <TypedHeading
+              as="h2"
+              id="impian-heading"
+              text={dreamUniversity.name}
+              className="max-w-4xl font-display text-[clamp(2.25rem,6vw,4.5rem)] font-semibold leading-[0.95] tracking-tight text-text-primary [text-wrap:balance]"
+            />
+            {infoLine ? (
+              <Reveal delay={120} y={16}>
+                <p className="mt-5 max-w-2xl text-sm leading-7 text-text-secondary sm:text-base">{infoLine}</p>
+              </Reveal>
+            ) : null}
+            {hasQuote ? (
+              <Reveal delay={240} y={16}>
+                <p className="mt-5 max-w-2xl text-sm italic leading-7 text-text-secondary sm:text-base">&ldquo;{dreamUniversity.quote}&rdquo;</p>
+              </Reveal>
+            ) : null}
+          </div>
         </div>
       </div>
     </section>

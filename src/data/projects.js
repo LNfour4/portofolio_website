@@ -1,9 +1,9 @@
 ﻿export const projects = [
   {
     slug: "proyek-dummy-1",
-    title: "Proyek Dummy 1",
+    title: "apel asoe",
     image: "",
-    description: "Deskripsi singkat proyek dummy. Ganti dengan data proyek asli.",
+    description: "dijual harganya 5k.",
     goal: "Tujuan proyek belum diisi.",
     role: "Peran belum diisi.",
     techStack: ["Tech 1", "Tech 2"],
