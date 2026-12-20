@@ -36,7 +36,7 @@ const navItems = [
   { label: "Education", href: "#education" },
   { label: "Tech Stack", href: "#stack" },
   { label: "Work", href: "#work" },
-  ...(certificates.length > 0 ? [{ label: "Sertifikat", href: "#sertifikat" }] : []),
+  { label: "Sertifikat", href: "#sertifikat" },
   { label: "Contact", href: "#contact" },
 ];
 
@@ -1250,39 +1250,40 @@ export default function Home() {
           </div>
         </section>
 
-        {certificates.length > 0 ? (
-          <section id="sertifikat" aria-labelledby="sertifikat-heading" className="border-t border-subtle/60 px-6 py-16 sm:py-20">
-            <div className="mx-auto max-w-6xl">
-              <Reveal>
-                <div className="max-w-6xl">
-                  <p className="section-marker"><span className="section-marker-index">05</span><span className="section-marker-label">Sertifikat</span></p>
-                  <TypedHeading as="h2" text="Bukti belajar dan pencapaian." className="mt-4 font-display text-4xl font-semibold tracking-tight text-text-primary sm:text-5xl" />
-                  <p className="section-lead mt-5 text-base leading-7 text-text-secondary sm:text-lg">Sertifikat yang relevan dengan proses belajar dan pengembangan&nbsp;saya.</p>
-                </div>
-              </Reveal>
-              <div className="mt-10 grid gap-5 md:grid-cols-2 xl:grid-cols-3">
-                {certificates.map((cert, index) => (
-                  <Reveal key={cert.id || index} delay={index * 70}>
-                    <article className="cert-card flex h-full flex-col overflow-hidden">
-                      <div className="relative aspect-[4/3] border-b border-subtle/60 bg-background">
-                        {cert.image ? (
-                          <Image src={cert.image} alt={cert.title || "Sertifikat"} fill className="object-cover" sizes="(min-width: 1280px) 28vw, (min-width: 768px) 45vw, 100vw" />
-                        ) : (
-                          <div className="absolute inset-0 bg-[linear-gradient(160deg,#1a1a1a_0%,#111111_60%,#181512_100%)]" />
-                        )}
-                      </div>
-                      <div className="flex flex-1 flex-col p-5">
-                        <p className="text-[12px] tracking-[0.04em] text-text-muted">{cert.issuer || "Penerbit"}</p>
-                        <h3 className="mt-3 font-display text-2xl font-semibold tracking-tight text-text-primary">{cert.title || "Judul sertifikat"}</h3>
-                        <p className="mt-3 text-sm leading-6 text-text-secondary">{cert.year || "Tahun"}</p>
-                      </div>
-                    </article>
-                  </Reveal>
-                ))}
+        <section id="sertifikat" aria-labelledby="sertifikat-heading" className="border-t border-subtle/60 px-6 py-16 sm:py-20">
+          <div className="mx-auto max-w-6xl">
+            <Reveal>
+              <div className="max-w-6xl">
+                <p className="section-marker"><span className="section-marker-index">05</span><span className="section-marker-label">Sertifikat</span></p>
+                <TypedHeading as="h2" text="Bukti belajar dan pencapaian." className="mt-4 font-display text-4xl font-semibold tracking-tight text-text-primary sm:text-5xl" />
+                <p className="section-lead mt-5 text-base leading-7 text-text-secondary sm:text-lg">Sertifikat yang relevan dengan proses belajar dan pengembangan&nbsp;saya.</p>
               </div>
+            </Reveal>
+            <div className="mt-10 grid gap-5 md:grid-cols-2 xl:grid-cols-3">
+              {certificates.map((cert, index) => (
+                <Reveal key={cert.id || index} delay={index * 70}>
+                  <article className="cert-card flex h-full flex-col overflow-hidden">
+                    <div className="relative aspect-[4/3] border-b border-subtle/60 bg-background">
+                      {cert.image ? (
+                        <Image src={cert.image} alt={cert.title || "Sertifikat"} fill className="object-cover" sizes="(min-width: 1280px) 28vw, (min-width: 768px) 45vw, 100vw" />
+                      ) : (
+                        <div className="absolute inset-0 flex items-end bg-[linear-gradient(160deg,#1a1a1a_0%,#111111_60%,#181512_100%)] p-5">
+                          <p className="text-[12px] tracking-[0.04em] text-text-muted">Gambar sertifikat menyusul</p>
+                        </div>
+                      )}
+                    </div>
+                    <div className="flex flex-1 flex-col p-5">
+                      <p className="text-[12px] tracking-[0.04em] text-text-muted">{cert.issuer || "Penerbit"}</p>
+                      <h3 className="mt-3 font-display text-2xl font-semibold tracking-tight text-text-primary">{cert.title || "Judul sertifikat"}</h3>
+                      <p className="mt-3 text-sm leading-6 text-text-secondary">{cert.year || "Tahun"}</p>
+                      {cert.isPlaceholder ? <p className="mt-4 text-[12px] tracking-[0.02em] text-text-muted">Placeholder — ganti lewat data/admin panel nanti.</p> : null}
+                    </div>
+                  </article>
+                </Reveal>
+              ))}
             </div>
-          </section>
-        ) : null}
+          </div>
+        </section>
 
         <DreamUniversitySection />
 
