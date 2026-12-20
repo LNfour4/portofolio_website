@@ -5,7 +5,7 @@ export const education = [
     name: "Sekolah Dasar",
     lines: [
       "SD Hang Tuah Makassar, kelas 1-4",
-      "SD Negeri Pakisputih, kelas 5-6 (pindah sekolah saat kelas 5)",
+      "SD Negeri Pakisputih Pekalongan, kelas 5-6 (pindah sekolah saat kelas 5)",
     ],
   },
   {

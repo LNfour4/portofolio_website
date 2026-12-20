@@ -12,6 +12,7 @@ import { techStack } from "@/data/techStack";
 let _scrollDir = "down";
 let _scrollY = 0;
 let _scrollDirInit = false;
+let _scrollJumpUntil = 0;
 function ensureScrollDir() {
   if (_scrollDirInit || typeof window === "undefined") return;
   _scrollDirInit = true;
@@ -23,7 +24,9 @@ function ensureScrollDir() {
       raf = 0;
       const y = window.scrollY || 0;
       const delta = y - _scrollY;
+      const vh = window.innerHeight || 1;
       if (Math.abs(delta) > 200) _scrollDir = delta > 0 ? "down" : "up";
+      if (Math.abs(delta) > vh * 1.5) _scrollJumpUntil = performance.now() + 220;
       _scrollY = y;
     });
   };
@@ -331,7 +334,7 @@ function TypedHeading({ as: Tag = "h2", text, className = "", id }) {
   );
 }
 
-function Reveal({ as: Tag = "div", className = "", children, delay = 0, y = 48 }) {
+function Reveal({ as: Tag = "div", className = "", children, delay = 0, y = 48, enterRatio = 0.2, instantOnJump = false }) {
   const ref = useRef(null);
   useEffect(() => {
     const el = ref.current;
@@ -340,13 +343,24 @@ function Reveal({ as: Tag = "div", className = "", children, delay = 0, y = 48 }
     const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (reduceMotion) return;
 
-    const show = (fromDir) => {
+    const show = (fromDir, instant = false) => {
       const d = fromDir || _scrollDir;
       const enterY = d === "up" ? -Math.abs(y) : Math.abs(y);
-      el.style.setProperty("--reveal-y", `${enterY}px`);
-      el.style.transitionDelay = `${delay}ms`;
+      el.style.setProperty("--reveal-y", `${instant ? 0 : enterY}px`);
+      el.style.transitionDelay = instant ? "0ms" : `${delay}ms`;
       el.classList.add("reveal-ready");
       el.classList.remove("is-leaving");
+      el.querySelectorAll(".timeline-period, .timeline-dot, .timeline-title, .timeline-body").forEach((child) => {
+        child.style.opacity = instant ? "1" : "";
+        child.style.transform = instant ? "none" : "";
+        child.style.transition = instant ? "none" : "";
+      });
+      if (instant) {
+        el.style.transition = "none";
+        el.classList.add("is-visible");
+        window.requestAnimationFrame(() => { el.style.transition = ""; });
+        return;
+      }
       window.requestAnimationFrame(() => {
         el.classList.add("is-visible");
       });
@@ -358,6 +372,11 @@ function Reveal({ as: Tag = "div", className = "", children, delay = 0, y = 48 }
       const exitY = d === "down" ? -28 : 28;
       el.style.setProperty("--reveal-y", `${exitY}px`);
       el.style.transitionDelay = "0ms";
+      el.querySelectorAll(".timeline-period, .timeline-dot, .timeline-title, .timeline-body").forEach((child) => {
+        child.style.opacity = "";
+        child.style.transform = "";
+        child.style.transition = "";
+      });
       el.classList.remove("is-visible");
       el.classList.add("is-leaving");
     };
@@ -378,25 +397,37 @@ function Reveal({ as: Tag = "div", className = "", children, delay = 0, y = 48 }
             }
           }
           const ratio = entry.intersectionRatio;
-          if (entry.isIntersecting && ratio >= 0.2) {
-            show(_scrollDir);
+          const rect = entry.boundingClientRect;
+          const vh = window.innerHeight || 1;
+          const jumped = instantOnJump && performance.now() < _scrollJumpUntil;
+          const centered = rect.top <= vh * 0.25 && rect.bottom >= vh * 0.75;
+          if (jumped && (!entry.isIntersecting || ratio <= 0.05)) {
+            show(rect.bottom <= 0 ? "down" : "up", true);
+            return;
+          }
+          if (entry.isIntersecting && ratio >= enterRatio) {
+            show(_scrollDir, jumped || (instantOnJump && centered));
           } else if (!entry.isIntersecting || ratio <= 0.05) {
-            const rect = entry.boundingClientRect;
-            const vh = window.innerHeight || 1;
             if (rect.bottom <= 0) hide("down");
             else if (rect.top >= vh) hide("up");
           }
         });
       },
-      { threshold: [0, 0.05, 0.2, 0.4], rootMargin: "0px 0px -2% 0px" }
+      { threshold: [0, 0.05, enterRatio, 0.4], rootMargin: "0px 0px -2% 0px" }
     );
 
     observer.observe(el);
     return () => {
       observer.disconnect();
+      el.style.transition = "";
       el.style.transitionDelay = "";
+      el.querySelectorAll(".timeline-period, .timeline-dot, .timeline-title, .timeline-body").forEach((child) => {
+        child.style.opacity = "";
+        child.style.transform = "";
+        child.style.transition = "";
+      });
     };
-  }, [delay, y]);
+  }, [delay, y, enterRatio, instantOnJump]);
 
   return <Tag ref={ref} className={`reveal ${className}`.trim()}>{children}</Tag>;
 }
@@ -923,31 +954,185 @@ function TechLogo({ logo, name }) {
 }
 
 function EducationTimeline() {
+  const timelineRef = useRef(null);
+  const fillRef = useRef(null);
+  const dotRefs = useRef([]);
+  const reduceMotion = usePrefersReducedMotion();
+
+  useEffect(() => {
+    const timeline = timelineRef.current;
+    const fill = fillRef.current;
+    if (!timeline || !fill) return;
+
+    let alive = true;
+    const state = {
+      height: 1,
+      dotY: [],
+      fillDisplay: 0,
+      lit: [],
+      raf: 0,
+      running: false,
+      resizeTimer: 0,
+      justTimers: [],
+      paused: false,
+    };
+
+    const measure = () => {
+      const rect = timeline.getBoundingClientRect();
+      state.height = Math.max(1, rect.height);
+      state.dotY = dotRefs.current.map((dot) => {
+        if (!dot) return 0;
+        let y = dot.offsetHeight / 2;
+        let node = dot;
+        while (node && node !== timeline) {
+          const parent = node.offsetParent;
+          if (!parent || !timeline.contains(parent)) break;
+          y += node.offsetTop;
+          node = parent;
+        }
+        return y;
+      });
+    };
+
+    const renderFill = () => {
+      fill.style.transform = `scaleY(${Math.max(0, Math.min(1, state.fillDisplay / state.height))})`;
+    };
+
+    const syncDots = () => {
+      state.dotY.forEach((dotY, index) => {
+        const nextLit = state.fillDisplay >= dotY;
+        if (state.lit[index] === nextLit) return;
+        state.lit[index] = nextLit;
+        const dot = dotRefs.current[index];
+        if (!dot) return;
+        dot.classList.toggle("is-lit", nextLit);
+        if (state.justTimers[index]) window.clearTimeout(state.justTimers[index]);
+        if (nextLit) {
+          dot.classList.add("just-lit");
+          state.justTimers[index] = window.setTimeout(() => {
+            dot.classList.remove("just-lit");
+            state.justTimers[index] = 0;
+          }, 460);
+        } else {
+          dot.classList.remove("just-lit");
+          state.justTimers[index] = 0;
+        }
+      });
+    };
+
+    const readTarget = () => {
+      const top = timeline.getBoundingClientRect().top;
+      return Math.max(0, Math.min(state.height, window.innerHeight * 0.6 - top));
+    };
+
+    const stop = () => {
+      if (state.raf) window.cancelAnimationFrame(state.raf);
+      state.raf = 0;
+      state.running = false;
+      fill.style.willChange = "auto";
+    };
+
+    const tick = () => {
+      const target = readTarget();
+      const diff = target - state.fillDisplay;
+      if (Math.abs(diff) > window.innerHeight * 1.5) state.fillDisplay = target;
+      else if (Math.abs(diff) < 0.5) state.fillDisplay = target;
+      else state.fillDisplay += diff * 0.2;
+      renderFill();
+      syncDots();
+      if (Math.abs(target - state.fillDisplay) < 0.5) stop();
+      else state.raf = window.requestAnimationFrame(tick);
+    };
+
+    const requestTick = () => {
+      if (state.paused || state.running) return;
+      state.running = true;
+      fill.style.willChange = "transform";
+      state.raf = window.requestAnimationFrame(tick);
+    };
+
+    const onResize = () => {
+      window.clearTimeout(state.resizeTimer);
+      state.resizeTimer = window.setTimeout(() => {
+        measure();
+        state.fillDisplay = readTarget();
+        renderFill();
+        syncDots();
+        requestTick();
+      }, 80);
+    };
+
+    const onVisibility = () => {
+      state.paused = document.hidden;
+      if (state.paused) stop();
+      else requestTick();
+    };
+
+    measure();
+    state.fillDisplay = readTarget();
+    renderFill();
+    syncDots();
+    Promise.resolve(typeof document.fonts?.ready === "object" ? document.fonts.ready : null).then(() => {
+      if (!alive) return;
+      measure();
+      state.fillDisplay = readTarget();
+      renderFill();
+      syncDots();
+      requestTick();
+    });
+    if (typeof ResizeObserver !== "undefined") {
+      const ro = new ResizeObserver(onResize);
+      ro.observe(timeline);
+      state.ro = ro;
+    } else {
+      window.addEventListener("resize", onResize);
+    }
+    window.addEventListener("scroll", requestTick, { passive: true });
+    document.addEventListener("visibilitychange", onVisibility);
+
+    return () => {
+      alive = false;
+      stop();
+      window.clearTimeout(state.resizeTimer);
+      state.justTimers.forEach((timer) => window.clearTimeout(timer));
+      if (state.ro) state.ro.disconnect();
+      else window.removeEventListener("resize", onResize);
+      window.removeEventListener("scroll", requestTick);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, [reduceMotion]);
+
   return (
-    <div className="mt-8">
+    <div className="mt-8" ref={timelineRef}>
       <div className="relative pl-8 sm:pl-10">
-        <div className="absolute bottom-1 left-[7px] top-1 w-px bg-subtle/70" aria-hidden="true" />
+        <div className="absolute bottom-1 left-[7px] top-1 w-px bg-subtle/70" aria-hidden="true">
+          {!reduceMotion ? <div ref={fillRef} className="timeline-fill h-full w-full origin-top bg-primary" aria-hidden="true" /> : null}
+        </div>
         <ol className="space-y-8 sm:space-y-10">
           {education.map((item, index) => {
             const isCurrent = Boolean(item.current);
             return (
-              <Reveal as="li" key={item.id} delay={index * 90} y={24} className="timeline-item relative pl-6 sm:pl-8">
-                <span className={`absolute -left-[1.45rem] top-1.5 inline-flex h-3.5 w-3.5 rounded-full border ${isCurrent ? "border-primary bg-primary/20" : "border-subtle bg-background"}`} aria-hidden="true">
-                  <span className={`m-auto h-1.5 w-1.5 rounded-full ${isCurrent ? "bg-primary" : "bg-subtle"}`} />
+              <Reveal as="li" key={item.id} delay={index * 90} y={28} className="timeline-item relative pl-6 sm:pl-8">
+                <span
+                  ref={(el) => { dotRefs.current[index] = el; }}
+                  className={`timeline-dot absolute -left-[1.45rem] top-1.5 inline-flex h-3.5 w-3.5 rounded-full border border-subtle bg-background ${isCurrent ? "is-current" : ""}`}
+                  aria-hidden="true"
+                >
+                  <span className="m-auto h-1.5 w-1.5 rounded-full bg-subtle" />
                 </span>
                 <div className="grid gap-2 sm:grid-cols-[minmax(0,120px)_minmax(0,1fr)] sm:gap-6">
-                  <p className="pt-0.5 text-[12px] tracking-[0.06em] text-text-muted">{item.period || " "}</p>
+                  <p className="timeline-period pt-0.5 text-[12px] tracking-[0.06em] text-text-muted">{item.period || " "}</p>
                   <div>
-                    <h3 className="mt-1 font-display text-2xl font-semibold tracking-tight text-text-primary sm:text-[2rem]">{item.name}</h3>
-                    {item.major ? <p className="mt-3 text-sm leading-6 text-text-secondary">{item.major}</p> : null}
+                    <h3 className="timeline-title mt-1 font-display text-2xl font-semibold tracking-tight text-primary sm:text-[2rem]">{item.name}</h3>
+                    {item.major ? <p className="timeline-body mt-3 text-sm leading-6 text-text-secondary">{item.major}</p> : null}
                     {Array.isArray(item.lines) ? (
-                      <div className="mt-3 max-w-3xl space-y-1">
+                      <div className="timeline-body mt-3 max-w-3xl space-y-1">
                         {item.lines.map((line) => (
                           <p key={line} className="text-sm leading-7 text-text-secondary sm:text-base">{line}</p>
                         ))}
                       </div>
                     ) : null}
-                    {item.detail ? <p className="mt-3 max-w-3xl text-sm leading-7 text-text-secondary sm:text-base">{item.detail}</p> : null}
+                    {item.detail ? <p className="timeline-body mt-3 max-w-3xl text-sm leading-7 text-text-secondary sm:text-base">{item.detail}</p> : null}
                   </div>
                 </div>
               </Reveal>
@@ -967,8 +1152,13 @@ function DreamUniversitySection() {
   const rafRef = useRef(0);
   const reduceMotion = usePrefersReducedMotion();
 
-  const infoLine = [dreamUniversity.target, dreamUniversity.major].filter(Boolean).join(" · ");
-  const hasQuote = Boolean(dreamUniversity.quote && dreamUniversity.quote.trim());
+  const infoParts = [dreamUniversity.target, dreamUniversity.major]
+    .map((value) => (typeof value === "string" ? value.trim() : ""))
+    .filter(Boolean);
+  const infoLine = infoParts.join(" \u00B7 ");
+  const quoteText = typeof dreamUniversity.quote === "string" ? dreamUniversity.quote.trim() : "";
+  const hasInfo = infoParts.length > 0;
+  const hasQuote = quoteText.length > 0;
   const hasImage = Boolean(dreamUniversity.imageSrc && dreamUniversity.imageSrc.trim()) && !imageBroken;
 
   useEffect(() => {
@@ -1074,8 +1264,8 @@ function DreamUniversitySection() {
                   alt=""
                   fill
                   priority={false}
-                  className="object-cover"
-                  style={{ objectPosition: dreamUniversity.imagePosition || "center" }}
+                className="object-cover brightness-[0.85]"
+                style={{ objectPosition: dreamUniversity.imagePosition || "center" }}
                   sizes="(min-width: 1152px) 1152px, 100vw"
                   onError={() => setImageBroken(true)}
                 />
@@ -1086,7 +1276,7 @@ function DreamUniversitySection() {
               )}
             </div>
           </div>
-          <div className="absolute inset-0 bg-[rgba(13,13,13,0.65)]" aria-hidden="true" />
+          <div className="absolute inset-0 bg-[rgba(13,13,13,0.7)]" aria-hidden="true" />
           <div className="relative z-10 flex h-full flex-col items-center justify-center px-6 py-10 text-center sm:px-10">
             <TypedHeading
               as="h2"
@@ -1094,14 +1284,16 @@ function DreamUniversitySection() {
               text={dreamUniversity.name}
               className="max-w-4xl font-display text-[clamp(2.25rem,6vw,4.5rem)] font-semibold leading-[0.95] tracking-tight text-text-primary [text-wrap:balance]"
             />
-            {infoLine ? (
+            {hasInfo ? (
               <Reveal delay={120} y={16}>
-                <p className="mt-5 max-w-2xl text-sm leading-7 text-text-secondary sm:text-base">{infoLine}</p>
+                <p className="mt-4 max-w-2xl px-1 text-[1.0625rem] font-normal leading-7 text-[#E3DFD8] sm:text-[1.2rem]">{infoLine}</p>
               </Reveal>
             ) : null}
             {hasQuote ? (
               <Reveal delay={240} y={16}>
-                <p className="mt-5 max-w-2xl text-sm italic leading-7 text-text-secondary sm:text-base">&ldquo;{dreamUniversity.quote}&rdquo;</p>
+                <p className="mt-6 max-w-2xl px-2 text-[1.25rem] italic leading-8 text-text-primary/90 [text-wrap:pretty] sm:text-[1.5rem]">
+                  {"\u201C"}{quoteText}{"\u201D"}
+                </p>
               </Reveal>
             ) : null}
           </div>
