@@ -531,144 +531,315 @@ function ProjectModal({ project, onClose, triggerRef }) {
   );
 }
 
-function getCarouselSlot(index, activeIndex, total) {
-  const raw = (index - activeIndex + total) % total;
-  if (raw === 0) return 0;
-  if (raw === 1) return 1;
-  if (raw === total - 1) return -1;
-  if (raw === 2) return 2;
-  return -2;
-}
-
-function slotTransform(slot, reduceMotion) {
-  if (slot === 0) return "translate(-50%, -50%) translateX(0px) translateZ(0px) rotateY(0deg) scale(1)";
-  if (slot === 1) return "translate(-50%, -50%) translateX(220px) translateZ(-180px) rotateY(-34deg) scale(0.82)";
-  if (slot === -1) return "translate(-50%, -50%) translateX(-220px) translateZ(-180px) rotateY(34deg) scale(0.82)";
-  if (slot === 2) return "translate(-50%, -50%) translateX(360px) translateZ(-340px) rotateY(-48deg) scale(0.68)";
-  return "translate(-50%, -50%) translateX(-360px) translateZ(-340px) rotateY(48deg) scale(0.68)";
-}
-
-function slotStyle(slot, reduceMotion) {
-  const abs = Math.abs(slot);
-  if (reduceMotion) {
-    if (slot === 0) return { transform: "translate(-50%, -50%)", opacity: 1, zIndex: 30, filter: "none" };
-    if (abs === 1) return { transform: `translate(-50%, -50%) translateX(${slot * 240}px)`, opacity: 0.5, zIndex: 20, filter: "none" };
-    return { transform: "translate(-50%, -50%)", opacity: 0, zIndex: 0, filter: "none", pointerEvents: "none" };
-  }
-  return {
-    transform: slotTransform(slot),
-    opacity: slot === 0 ? 1 : abs === 1 ? 0.55 : 0.2,
-    zIndex: slot === 0 ? 30 : abs === 1 ? 20 : 10,
-    filter: slot === 0 ? "none" : abs === 1 ? "saturate(0.4) brightness(0.72)" : "saturate(0.2) brightness(0.5)",
-    pointerEvents: abs > 1 ? "none" : "auto",
-  };
+function shortestDelta(delta, total) {
+  if (total <= 0) return 0;
+  let d = ((delta % total) + total) % total;
+  if (d > total / 2) d -= total;
+  return d;
 }
 
 function ProjectCarousel({ onOpen }) {
   const total = projects.length;
-  const [activeIndex, setActiveIndex] = useState(0);
-  const [dragOffset, setDragOffset] = useState(0);
+  const [navReady, setNavReady] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
-  const dragRef = useRef({ pointerId: null, startX: 0, dragging: false, captured: false, suppressClick: false, lastX: 0 });
   const regionRef = useRef(null);
+  const stageRef = useRef(null);
   const triggerRef = useRef(null);
+  const itemRefs = useRef([]);
+  const dialRef = useRef(null);
+  const countRef = useRef(null);
+  const titleRef = useRef(null);
+  const liveRef = useRef(null);
   const reduceMotion = usePrefersReducedMotion();
 
-  const goPrev = useCallback(() => { if (total < 2) return; setActiveIndex((c) => (c - 1 + total) % total); }, [total]);
-  const goNext = useCallback(() => { if (total < 2) return; setActiveIndex((c) => (c + 1) % total); }, [total]);
+  const stateRef = useRef({
+    pos: 0,
+    target: 0,
+    raf: 0,
+    step: 240,
+    dragging: false,
+    pointerId: null,
+    startX: 0,
+    startPos: 0,
+    lastX: 0,
+    suppressClick: false,
+    activeIndex: 0,
+  });
+
+  const setUiActive = useCallback((index) => {
+    const st = stateRef.current;
+    if (st.activeIndex === index) return;
+    st.activeIndex = index;
+    const pad = String(index + 1).padStart(2, "0");
+    if (countRef.current) countRef.current.textContent = pad;
+    if (titleRef.current) titleRef.current.textContent = projects[index]?.title || "";
+    if (liveRef.current) liveRef.current.textContent = `Proyek ${index + 1} dari ${total}`;
+  }, [total]);
+
+  const applyLayout = useCallback((posValue) => {
+    const st = stateRef.current;
+    const n = total;
+    const step = st.step;
+    for (let i = 0; i < n; i += 1) {
+      const el = itemRefs.current[i];
+      if (!el) continue;
+      const d = shortestDelta(i - posValue, n);
+      const ad = Math.abs(d);
+      const clamped = Math.max(-2, Math.min(2, d));
+      const tx = clamped * step;
+      const tz = ad < 0.001 ? 0 : ad <= 1 ? -Math.min(ad, 1) * 180 : -180 - (Math.min(ad, 2) - 1) * 160;
+      const ry = -clamped * 34;
+      const sc = ad < 0.001 ? 1 : ad <= 1 ? 1 - Math.min(ad, 1) * 0.18 : 0.82 - (Math.min(ad, 2) - 1) * 0.14;
+      const opacity = ad < 0.001 ? 1 : ad <= 1 ? 1 - Math.min(ad, 1) * 0.45 : Math.max(0, 0.2 - (Math.min(ad, 2) - 1) * 0.2);
+      const zIndex = ad < 0.5 ? 30 : ad < 1.5 ? 20 : 10;
+      const pe = ad > 1.6 ? "none" : "auto";
+      const blur = ad < 0.001 ? 0 : ad <= 1 ? ad * 0.25 : 0.45;
+      const sat = ad < 0.001 ? 1 : Math.max(0.2, 1 - ad * 0.35);
+      const bright = ad < 0.001 ? 1 : Math.max(0.5, 1 - ad * 0.22);
+      el.style.transform = `translate(-50%, -50%) translateX(${tx}px) translateZ(${tz}px) rotateY(${ry}deg) scale(${sc})`;
+      el.style.opacity = String(opacity);
+      el.style.zIndex = String(zIndex);
+      el.style.pointerEvents = pe;
+      el.style.filter = ad < 0.001 ? "none" : `saturate(${sat}) brightness(${bright}) blur(${blur}px)`;
+      const isActive = Math.abs(d) < 0.5;
+      el.setAttribute("aria-hidden", ad > 1.6 ? "true" : "false");
+      const btn = el.querySelector("[data-card-trigger]");
+      if (btn) {
+        btn.tabIndex = isActive ? 0 : -1;
+        btn.setAttribute("aria-current", isActive ? "true" : "false");
+      }
+    }
+    if (dialRef.current) {
+      dialRef.current.style.transform = `rotate(${-posValue * (360 / n)}deg)`;
+    }
+    setUiActive(((Math.round(posValue) % n) + n) % n);
+  }, [setUiActive, total]);
+
+  const stopRaf = useCallback(() => {
+    const st = stateRef.current;
+    if (st.raf) window.cancelAnimationFrame(st.raf);
+    st.raf = 0;
+  }, []);
+
+  const animate = useCallback(() => {
+    const st = stateRef.current;
+    const tick = () => {
+      const s = stateRef.current;
+      const diff = s.target - s.pos;
+      if (Math.abs(diff) < 0.002) {
+        s.pos = s.target;
+        applyLayout(s.pos);
+        s.raf = 0;
+        return;
+      }
+      s.pos += diff * 0.18;
+      applyLayout(s.pos);
+      s.raf = window.requestAnimationFrame(tick);
+    };
+    if (!st.raf) st.raf = window.requestAnimationFrame(tick);
+  }, [applyLayout]);
+
+  const snapOrAnimate = useCallback((immediate) => {
+    const st = stateRef.current;
+    if (immediate) {
+      stopRaf();
+      st.pos = st.target;
+      applyLayout(st.pos);
+      return;
+    }
+    animate();
+  }, [animate, applyLayout, stopRaf]);
+
+  const moveTo = useCallback((nextTarget, immediate) => {
+    const st = stateRef.current;
+    const maxAhead = 3;
+    const clamped = Math.max(st.pos - maxAhead, Math.min(st.pos + maxAhead, nextTarget));
+    st.target = clamped;
+    snapOrAnimate(immediate);
+  }, [snapOrAnimate]);
+
+  const goPrev = useCallback(() => { if (total < 2) return; moveTo(stateRef.current.target - 1, window.matchMedia("(prefers-reduced-motion: reduce)").matches); }, [moveTo, total]);
+  const goNext = useCallback(() => { if (total < 2) return; moveTo(stateRef.current.target + 1, window.matchMedia("(prefers-reduced-motion: reduce)").matches); }, [moveTo, total]);
+
+  useEffect(() => {
+    const stage = stageRef.current;
+    if (!stage) return;
+    const measure = () => {
+      const w = stage.clientWidth || 1;
+      const step = Math.max(120, Math.min(w * 0.34, 280));
+      stateRef.current.step = step;
+      applyLayout(stateRef.current.pos);
+    };
+    measure();
+    let ro;
+    if (typeof ResizeObserver !== "undefined") {
+      ro = new ResizeObserver(() => measure());
+      ro.observe(stage);
+    } else {
+      window.addEventListener("resize", measure);
+    }
+    return () => {
+      if (ro) ro.disconnect();
+      else window.removeEventListener("resize", measure);
+    };
+  }, [applyLayout]);
+
+  useEffect(() => {
+    if (reduceMotion) return;
+    const el = regionRef.current;
+    if (!el) return;
+    const observer = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting && entry.intersectionRatio >= 0.2) setNavReady(true);
+        else if (!entry.isIntersecting || entry.intersectionRatio <= 0.05) setNavReady(false);
+      });
+    }, { threshold: [0, 0.05, 0.2], rootMargin: "0px 0px -2% 0px" });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [reduceMotion]);
+
+  useEffect(() => {
+    const onVisibility = () => {
+      if (document.hidden) stopRaf();
+      else if (Math.abs(stateRef.current.target - stateRef.current.pos) > 0.002) animate();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibility);
+      stopRaf();
+    };
+  }, [animate, stopRaf]);
+
+  useEffect(() => {
+    applyLayout(stateRef.current.pos);
+  }, [applyLayout]);
+
+  const moveToIndex = useCallback((index, immediate) => {
+    if (total < 1) return;
+    const st = stateRef.current;
+    const base = Math.round(st.pos);
+    const currentIndex = ((base % total) + total) % total;
+    const delta = shortestDelta(index - currentIndex, total);
+    moveTo(base + delta, immediate);
+  }, [moveTo, total]);
 
   const handleKeyDown = (event) => {
-    if (event.key === "ArrowLeft") { event.preventDefault(); goPrev(); }
-    if (event.key === "ArrowRight") { event.preventDefault(); goNext(); }
-    if (event.key === "Home") { event.preventDefault(); setActiveIndex(0); }
-    if (event.key === "End") { event.preventDefault(); setActiveIndex(total - 1); }
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (event.key === "ArrowLeft") { event.preventDefault(); moveTo(stateRef.current.target - 1, reduce); }
+    if (event.key === "ArrowRight") { event.preventDefault(); moveTo(stateRef.current.target + 1, reduce); }
+    if (event.key === "Home") { event.preventDefault(); moveToIndex(0, reduce); }
+    if (event.key === "End") { event.preventDefault(); moveToIndex(total - 1, reduce); }
   };
 
   const onPointerDown = (event) => {
     if (total < 2) return;
     if (event.target.closest("button, a, [data-card-trigger='true']")) return;
-    dragRef.current = { pointerId: event.pointerId, startX: event.clientX, dragging: false, captured: false, suppressClick: false, lastX: event.clientX };
+    const st = stateRef.current;
+    st.pointerId = event.pointerId;
+    st.startX = event.clientX;
+    st.lastX = event.clientX;
+    st.startPos = st.pos;
+    st.dragging = false;
+    st.suppressClick = false;
   };
   const onPointerMove = (event) => {
-    const drag = dragRef.current;
-    if (drag.pointerId !== event.pointerId) return;
-    const deltaX = event.clientX - drag.startX;
-    drag.lastX = event.clientX;
-    if (!drag.dragging && Math.abs(deltaX) > 6) {
-      drag.dragging = true;
-      drag.suppressClick = true;
+    const st = stateRef.current;
+    if (st.pointerId !== event.pointerId) return;
+    const dx = event.clientX - st.startX;
+    st.lastX = event.clientX;
+    if (!st.dragging && Math.abs(dx) > 6) {
+      st.dragging = true;
+      st.suppressClick = true;
       setIsDragging(true);
-      if (!drag.captured) { event.currentTarget.setPointerCapture?.(event.pointerId); drag.captured = true; }
+      stopRaf();
+      event.currentTarget.setPointerCapture?.(event.pointerId);
     }
-    if (drag.dragging) { event.preventDefault(); setDragOffset(deltaX); }
+    if (st.dragging) {
+      event.preventDefault();
+      const step = st.step || 240;
+      st.pos = st.startPos - dx / step;
+      st.target = st.pos;
+      applyLayout(st.pos);
+    }
   };
   const endDrag = (event) => {
-    const drag = dragRef.current;
-    if (drag.pointerId !== event.pointerId) return;
-    const deltaX = drag.lastX - drag.startX;
-    if (drag.captured) event.currentTarget.releasePointerCapture?.(event.pointerId);
-    const wasDragging = drag.dragging;
-    dragRef.current = { pointerId: null, startX: 0, dragging: false, captured: false, suppressClick: drag.suppressClick, lastX: 0 };
+    const st = stateRef.current;
+    if (st.pointerId !== event.pointerId) return;
+    const dx = st.lastX - st.startX;
+    const wasDragging = st.dragging;
+    if (wasDragging) event.currentTarget.releasePointerCapture?.(event.pointerId);
+    st.pointerId = null;
+    st.dragging = false;
     setIsDragging(false);
-    setDragOffset(0);
     if (wasDragging) {
-      if (deltaX <= -56) goNext();
-      else if (deltaX >= 56) goPrev();
-      window.setTimeout(() => { dragRef.current.suppressClick = false; }, 0);
+      const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const step = st.step || 240;
+      const moved = st.startPos - dx / step;
+      let next = Math.round(moved);
+      const base = Math.round(st.startPos);
+      if (dx <= -step * 0.18) next = Math.max(next, base + 1);
+      else if (dx >= step * 0.18) next = Math.min(next, base - 1);
+      next = Math.max(base - 1, Math.min(base + 1, next));
+      st.target = next;
+      snapOrAnimate(reduce);
+      window.setTimeout(() => { st.suppressClick = false; }, 0);
+    } else {
+      st.suppressClick = false;
     }
   };
   const handleRegionClickCapture = (event) => {
-    if (dragRef.current.suppressClick) { event.preventDefault(); event.stopPropagation(); dragRef.current.suppressClick = false; }
+    if (stateRef.current.suppressClick) { event.preventDefault(); event.stopPropagation(); stateRef.current.suppressClick = false; }
   };
 
   const handleCardClick = (project, index, event) => {
-    const slot = getCarouselSlot(index, activeIndex, total);
-    if (slot !== 0) { event.preventDefault(); setActiveIndex(index); return; }
+    const st = stateRef.current;
+    const d = Math.abs(shortestDelta(index - st.pos, total));
+    if (d > 0.5) { event.preventDefault(); moveTo(Math.round(st.pos) + shortestDelta(index - Math.round(st.pos), total), window.matchMedia("(prefers-reduced-motion: reduce)").matches); return; }
     triggerRef.current = event.currentTarget;
     onOpen(project, event.currentTarget);
   };
 
   if (total === 0) return <ProjectEmptyState />;
 
-  const current = activeIndex + 1;
-  const pad = String(current).padStart(2, "0");
   const padTotal = String(total).padStart(2, "0");
-  const rotation = total > 0 ? -(360 / total) * activeIndex : 0;
 
   return (
     <div ref={regionRef} className="mt-8 outline-none" tabIndex={0} role="region" aria-roledescription="carousel" aria-label="Carousel proyek" onKeyDown={handleKeyDown}>
-      <p className="sr-only" aria-live="polite">Proyek {current} dari {total}</p>
-      <div className={`carousel-stage relative mx-auto h-[420px] max-w-6xl select-none overflow-visible sm:h-[470px] lg:h-[500px] ${isDragging ? "cursor-grabbing" : "cursor-grab"}`} style={{ touchAction: "pan-y" }} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={endDrag} onPointerCancel={endDrag} onClickCapture={handleRegionClickCapture}>
-        {projects.map((project, index) => {
-          const slot = getCarouselSlot(index, activeIndex, total);
-          const base = slotStyle(slot, reduceMotion);
-          const dragInfluence = isDragging && !reduceMotion ? dragOffset * (slot === 0 ? 0.08 : Math.abs(slot) === 1 ? 0.03 : 0.01) : 0;
-          const transform = isDragging && !reduceMotion ? `${base.transform} translateX(${dragInfluence}px)` : base.transform;
-          const isCenter = slot === 0;
-          return (
-            <div key={project.slug} className="carousel-item" style={{ ...base, transform }} aria-hidden={Math.abs(slot) > 1 ? "true" : undefined}>
-              <button type="button" data-card-trigger="true" tabIndex={Math.abs(slot) > 1 ? -1 : 0} aria-label={isCenter ? `Buka detail proyek ${project.title}` : `Pilih proyek ${project.title}`} aria-current={isCenter ? "true" : undefined} onClick={(event) => handleCardClick(project, index, event)} className={`group block w-full text-left focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary ${isCenter ? "" : "cursor-pointer"}`}>
+      <p ref={liveRef} className="sr-only" aria-live="polite">Proyek 1 dari {total}</p>
+      <div className="relative mx-auto w-full max-w-6xl overflow-visible">
+        <button type="button" data-carousel-nav="prev" onClick={goPrev} aria-label="Proyek sebelumnya" disabled={total < 2} className={`carousel-nav carousel-nav-prev group absolute top-1/2 left-2 z-40 inline-flex h-12 w-12 items-center justify-center border border-subtle bg-surface/95 text-text-primary transition-[transform,border-color,color,background-color,opacity] duration-300 hover:border-primary/60 hover:text-primary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background active:scale-[0.96] disabled:opacity-40 sm:left-3 lg:left-4 ${reduceMotion || navReady ? "translate-x-0 -translate-y-1/2 opacity-100" : "-translate-x-4 -translate-y-1/2 opacity-0"}`}>
+          <svg viewBox="0 0 48 24" width="28" height="14" aria-hidden="true" focusable="false" className="carousel-chevron transition-transform duration-150 group-active:-translate-x-0.5" style={{ transform: "rotate(90deg)" }}>
+            <polyline points="3,4 24,19 45,4" fill="none" stroke="currentColor" strokeWidth="5" strokeLinecap="butt" strokeLinejoin="miter" />
+          </svg>
+        </button>
+
+        <div ref={stageRef} className={`carousel-stage relative mx-auto h-[420px] w-full max-w-6xl select-none overflow-clip sm:h-[470px] lg:h-[500px] ${isDragging ? "cursor-grabbing" : "cursor-grab"}`} style={{ touchAction: "pan-y" }} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={endDrag} onPointerCancel={endDrag} onClickCapture={handleRegionClickCapture}>
+          {projects.map((project, index) => (
+            <div key={project.slug} ref={(el) => { itemRefs.current[index] = el; }} className="carousel-item" aria-hidden="true">
+              <button type="button" data-card-trigger="true" tabIndex={-1} aria-label={`Buka detail proyek ${project.title}`} onClick={(event) => handleCardClick(project, index, event)} className="group block w-full cursor-pointer text-left focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary">
                 <ProjectFolder project={project} />
               </button>
             </div>
-          );
-        })}
+          ))}
+        </div>
+
+        <button type="button" data-carousel-nav="next" onClick={goNext} aria-label="Proyek berikutnya" disabled={total < 2} className={`carousel-nav carousel-nav-next group absolute top-1/2 right-2 z-40 inline-flex h-12 w-12 items-center justify-center border border-subtle bg-surface/95 text-text-primary transition-[transform,border-color,color,background-color,opacity] duration-300 hover:border-primary/60 hover:text-primary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background active:scale-[0.96] disabled:opacity-40 sm:right-3 lg:right-4 ${reduceMotion || navReady ? "translate-x-0 -translate-y-1/2 opacity-100" : "translate-x-4 -translate-y-1/2 opacity-0"}`}>
+          <svg viewBox="0 0 48 24" width="28" height="14" aria-hidden="true" focusable="false" className="carousel-chevron transition-transform duration-150 group-active:translate-x-0.5" style={{ transform: "rotate(-90deg)" }}>
+            <polyline points="3,4 24,19 45,4" fill="none" stroke="currentColor" strokeWidth="5" strokeLinecap="butt" strokeLinejoin="miter" />
+          </svg>
+        </button>
       </div>
 
-      <div className="mx-auto mt-2 flex max-w-5xl items-end justify-between gap-6 border-t border-subtle/60 pt-4">
-        <div className="flex items-end gap-5 sm:gap-7">
-          <div className="flex items-center gap-2 pb-1">
-            <button type="button" onClick={goPrev} aria-label="Geser ke proyek sebelumnya" disabled={total < 2} className="inline-flex h-11 w-11 items-center justify-center border border-subtle text-text-secondary transition-colors duration-200 hover:border-primary/60 hover:text-text-primary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary disabled:opacity-40"><span aria-hidden="true" className="text-base leading-none">?</span></button>
-            <button type="button" onClick={goNext} aria-label="Geser ke proyek berikutnya" disabled={total < 2} className="inline-flex h-11 w-11 items-center justify-center border border-subtle text-text-secondary transition-colors duration-200 hover:border-primary/60 hover:text-text-primary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary disabled:opacity-40"><span aria-hidden="true" className="text-base leading-none">?</span></button>
-          </div>
+      <div className="mx-auto mt-2 flex max-w-6xl items-end justify-between gap-6 border-t border-subtle/60 pt-4">
+        <div className="flex min-w-0 items-end gap-5 sm:gap-7">
           <div className="flex items-end gap-2 font-display uppercase leading-none">
-            <span className="text-[2.5rem] font-semibold tracking-tight text-primary sm:text-5xl">{pad}</span>
+            <span ref={countRef} className="text-[2.5rem] font-semibold tracking-tight text-primary sm:text-5xl">01</span>
             <span className="pb-1 text-sm tracking-[0.18em] text-text-muted">/ {padTotal}</span>
           </div>
-          <p className="hidden pb-1 text-sm text-text-secondary sm:block">{projects[activeIndex]?.title}</p>
+          <p ref={titleRef} className="hidden min-w-0 truncate pb-1 text-sm text-text-secondary sm:block">{projects[0]?.title}</p>
         </div>
         <div className="relative h-24 w-24 shrink-0 sm:h-28 sm:w-28" aria-hidden="true">
-          <svg viewBox="0 0 120 120" className="h-full w-full" style={{ transform: `rotate(${rotation}deg)`, transition: reduceMotion ? "none" : "transform 650ms cubic-bezier(0.22, 1, 0.36, 1)" }}>
+          <svg ref={dialRef} viewBox="0 0 120 120" className="h-full w-full" style={{ transform: "rotate(0deg)", willChange: "transform" }}>
             <circle cx="60" cy="60" r="50" fill="none" stroke="currentColor" className="text-subtle/80" strokeWidth="1" />
             <circle cx="60" cy="60" r="42" fill="none" stroke="currentColor" className="text-subtle/40" strokeWidth="1" />
             {Array.from({ length: 60 }).map((_, i) => {
@@ -691,8 +862,7 @@ function ProjectCarousel({ onOpen }) {
               const y1 = 60 + Math.sin(rad) * (r - 5);
               const x2 = 60 + Math.cos(rad) * (r + 4);
               const y2 = 60 + Math.sin(rad) * (r + 4);
-              const isActive = i === activeIndex;
-              return <line key={project.slug} x1={x1} y1={y1} x2={x2} y2={y2} stroke="currentColor" className={isActive ? "text-primary" : "text-subtle/70"} strokeWidth={isActive ? "2.4" : "1.2"} strokeLinecap="square" />;
+              return <line key={project.slug} x1={x1} y1={y1} x2={x2} y2={y2} stroke="currentColor" className="text-primary/60" strokeWidth="1.4" strokeLinecap="square" />;
             })}
           </svg>
           <div className="pointer-events-none absolute inset-x-0 top-0 flex justify-center">
@@ -1073,7 +1243,7 @@ export default function Home() {
                   <p className="section-marker"><span className="section-marker-index">03</span><span className="section-marker-label">Karya pilihan</span></p>
                   <TypedHeading as="h2" text="Proyek yang sedang dan akan saya bangun." className="mt-4 font-display text-4xl font-semibold tracking-tight text-text-primary sm:text-5xl" />
                 </div>
-                <p className="max-w-md text-sm leading-6 text-text-muted md:text-right">Geser untuk melihat proyek lain. Klik kartu aktif untuk membaca&nbsp;detail.</p>
+                <p className="max-w-md text-sm leading-6 text-text-muted md:text-right">Gunakan tombol panah atau geser untuk melihat proyek lain. Klik kartu aktif untuk membaca detail.</p>
               </div>
             </Reveal>
             <ProjectCarousel onOpen={openProject} />

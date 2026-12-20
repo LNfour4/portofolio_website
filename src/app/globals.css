@@ -98,7 +98,7 @@ body {
 
 .typed-space {
   display: inline;
-  white-space: pre;
+  white-space: normal;
 }
 
 .typed-ready .typed-char {
@@ -246,24 +246,31 @@ body {
 
 .carousel-stage {
   perspective: 1200px;
+  overflow: clip;
 }
 
 .carousel-item {
   position: absolute;
   top: 50%;
   left: 50%;
-  width: min(72vw, 420px);
+  width: clamp(240px, 72vw, 420px);
   transform-style: preserve-3d;
-  transition-property: transform, opacity, filter;
-  transition-duration: 650ms;
-  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
   will-change: transform, opacity;
+  backface-visibility: hidden;
 }
 
-.carousel-tray-tick {
-  transition-property: stroke, stroke-opacity, stroke-width;
-  transition-duration: 420ms;
-  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+.carousel-nav {
+  pointer-events: auto;
+}
+
+@media (max-width: 767px) {
+  .carousel-item {
+    width: min(82vw, 340px);
+  }
+  .carousel-nav {
+    width: 44px;
+    height: 44px;
+  }
 }
 
 .cert-card {
