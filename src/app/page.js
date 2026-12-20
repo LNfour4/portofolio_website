@@ -86,94 +86,246 @@ function TypedHeading({ as: Tag = "h2", text, className = "" }) {
     const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (reduceMotion) return;
 
-    const textEl = el.querySelector("[data-typed-text]");
-    const caretEl = el.querySelector("[data-typed-caret]");
-    if (!textEl || !caretEl) return;
+    const chars = Array.from(el.querySelectorAll("[data-typed-char]"));
+    if (chars.length === 0) return;
 
+    let runId = 0;
     let raf = 0;
-    let start = 0;
-    let running = false;
+    let timeoutId = 0;
     let wasVisible = false;
-    const total = Math.max(1, text.length);
-    const duration = Math.min(1200, Math.max(650, total * 22));
+    let state = "idle";
+    let visibleCount = chars.length;
 
-    const stop = () => {
+    const clearTimers = () => {
       if (raf) window.cancelAnimationFrame(raf);
+      if (timeoutId) window.clearTimeout(timeoutId);
       raf = 0;
-      running = false;
+      timeoutId = 0;
     };
 
-    const finish = () => {
-      stop();
-      textEl.style.clipPath = "";
-      caretEl.classList.remove("typed-caret-run");
-      caretEl.classList.add("typed-caret-done");
-      caretEl.style.left = "";
-      window.setTimeout(() => { caretEl.classList.remove("typed-caret-done"); }, 650);
-    };
-
-    const tick = (now) => {
-      if (!start) start = now;
-      const t = Math.min(1, (now - start) / duration);
-      const pct = t * 100;
-      textEl.style.clipPath = `inset(0 ${100 - pct}% 0 0)`;
-      caretEl.style.left = `${pct}%`;
-      if (t < 1) {
-        raf = window.requestAnimationFrame(tick);
-      } else {
-        finish();
+    const setCaret = (index) => {
+      for (let i = 0; i < chars.length; i += 1) {
+        if (i === index) chars[i].classList.add("is-caret");
+        else chars[i].classList.remove("is-caret");
       }
     };
 
-    const begin = () => {
-      if (running) return;
-      stop();
-      running = true;
-      caretEl.classList.remove("typed-caret-done");
-      caretEl.classList.add("typed-caret-run");
-      const startPct = Math.min(10, 100 / total);
-      textEl.style.clipPath = `inset(0 ${100 - startPct}% 0 0)`;
-      caretEl.style.left = `${startPct}%`;
-      start = 0;
-      raf = window.requestAnimationFrame((now) => {
-        start = now - (startPct / 100) * duration;
-        tick(now);
-      });
+    const clearCaret = () => {
+      for (let i = 0; i < chars.length; i += 1) chars[i].classList.remove("is-caret");
     };
 
-    const reset = () => {
-      stop();
-      textEl.style.clipPath = "";
-      caretEl.style.left = "";
-      caretEl.classList.remove("typed-caret-run", "typed-caret-done");
+    const applyCount = (count) => {
+      visibleCount = count;
+      for (let i = 0; i < chars.length; i += 1) {
+        if (i < count) chars[i].classList.add("is-on");
+        else chars[i].classList.remove("is-on");
+      }
+      if (state === "typing" && count > 0 && count <= chars.length) setCaret(count - 1);
+      else clearCaret();
+    };
+
+    const setHidden = () => {
+      clearTimers();
+      state = "hidden";
+      el.classList.add("typed-ready");
+      el.classList.remove("typed-done");
+      applyCount(0);
+      clearCaret();
+    };
+
+    const setFull = () => {
+      clearTimers();
+      state = "done";
+      el.classList.add("typed-ready", "typed-done");
+      applyCount(chars.length);
+      clearCaret();
+    };
+
+    const finishTyping = (currentRun) => {
+      if (currentRun !== runId) return;
+      clearTimers();
+      state = "done";
+      el.classList.add("typed-done");
+      applyCount(chars.length);
+      setCaret(chars.length - 1);
+      timeoutId = window.setTimeout(() => {
+        if (currentRun !== runId) return;
+        clearCaret();
+      }, 900);
+    };
+
+    const startTyping = (from = 0) => {
+      const currentRun = ++runId;
+      clearTimers();
+      state = "typing";
+      el.classList.add("typed-ready");
+      el.classList.remove("typed-done");
+      const total = chars.length;
+      const startCount = Math.max(0, Math.min(from, total));
+      applyCount(startCount);
+      if (startCount >= total) {
+        finishTyping(currentRun);
+        return;
+      }
+      const remaining = total - startCount;
+      const fullDuration = Math.min(1300, Math.max(650, total * 32));
+      const duration = Math.max(120, (fullDuration * remaining) / total);
+      let start = 0;
+      const tick = (now) => {
+        if (currentRun !== runId) return;
+        if (!start) start = now;
+        const t = Math.min(1, (now - start) / duration);
+        const count = Math.min(total, startCount + Math.ceil(t * remaining));
+        applyCount(count);
+        if (t < 1) {
+          raf = window.requestAnimationFrame(tick);
+        } else {
+          finishTyping(currentRun);
+        }
+      };
+      raf = window.requestAnimationFrame(tick);
+    };
+
+    const startErasing = () => {
+      const currentRun = ++runId;
+      clearTimers();
+      state = "erasing";
+      el.classList.remove("typed-done");
+      el.classList.add("typed-ready");
+      const from = Math.max(0, Math.min(visibleCount, chars.length));
+      if (from === 0) {
+        setHidden();
+        return;
+      }
+      const duration = Math.min(450, Math.max(260, from * 10));
+      let start = 0;
+      const tick = (now) => {
+        if (currentRun !== runId) return;
+        if (!start) start = now;
+        const t = Math.min(1, (now - start) / duration);
+        const count = Math.max(0, Math.ceil((1 - t) * from));
+        applyCount(count);
+        if (t < 1) {
+          raf = window.requestAnimationFrame(tick);
+        } else {
+          setHidden();
+        }
+      };
+      raf = window.requestAnimationFrame(tick);
+    };
+
+    const onEnter = () => {
+      if (wasVisible) return;
+      wasVisible = true;
+      if (state === "typing" || state === "done") return;
+      if (state === "erasing") {
+        startTyping(visibleCount);
+        return;
+      }
+      startTyping(0);
+    };
+
+    const onLeave = () => {
+      if (!wasVisible) return;
+      wasVisible = false;
+      if (state === "typing") {
+        runId += 1;
+        setHidden();
+        return;
+      }
+      if (state === "done" || state === "erasing") startErasing();
     };
 
     const observer = new IntersectionObserver((entries) => {
       entries.forEach((entry) => {
         const ratio = entry.intersectionRatio;
         if (entry.isIntersecting && ratio >= 0.2) {
-          if (!wasVisible) begin();
-          wasVisible = true;
+          onEnter();
         } else if (!entry.isIntersecting || ratio <= 0.05) {
-          if (wasVisible) reset();
-          wasVisible = false;
+          onLeave();
         }
       });
     }, { threshold: [0, 0.05, 0.2, 0.45], rootMargin: "0px 0px -5% 0px" });
 
-    observer.observe(el);
+    const arm = () => {
+      const rect = el.getBoundingClientRect();
+      const vh = window.innerHeight || 1;
+      const inView = rect.top < vh * 0.95 && rect.bottom > vh * 0.05;
+      if (inView) {
+        setHidden();
+      } else {
+        setHidden();
+      }
+      observer.observe(el);
+      if (inView) {
+        wasVisible = true;
+        startTyping(0);
+      }
+    };
+
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(() => {
+        if (!el.isConnected) return;
+        arm();
+      });
+    } else {
+      arm();
+    }
+
     return () => {
+      runId += 1;
+      clearTimers();
       observer.disconnect();
-      stop();
-      reset();
+      clearCaret();
+      el.classList.remove("typed-ready", "typed-done");
+      for (let i = 0; i < chars.length; i += 1) chars[i].classList.remove("is-on");
     };
   }, [text]);
 
+  const tokens = text.match(/\S+\s*/g) || [text];
+  let charIndex = -1;
+
   return (
-    <Tag ref={ref} className={className}>
-      <span className="typed-wrap">
-        <span data-typed-text className="typed-text">{text}</span>
-        <span data-typed-caret className="typed-caret" aria-hidden="true" />
+    <Tag ref={ref} className={className} aria-label={text}>
+      <span className="typed-wrap" aria-hidden="true">
+        {tokens.map((token, tokenIndex) => {
+          const isSpaceOnly = /^\s+$/.test(token);
+          if (isSpaceOnly) {
+            return Array.from(token).map((ch, i) => {
+              charIndex += 1;
+              return (
+                <span key={`s-${tokenIndex}-${i}`} className="typed-char typed-space" data-typed-char style={{ "--ci": charIndex }}>
+                  {ch}
+                </span>
+              );
+            });
+          }
+          const parts = token.match(/^(\S+)(\s*)$/);
+          const word = parts ? parts[1] : token;
+          const trail = parts ? parts[2] : "";
+          return (
+            <span key={`t-${tokenIndex}`} className="typed-token">
+              <span className="typed-word">
+                {Array.from(word).map((ch, i) => {
+                  charIndex += 1;
+                  return (
+                    <span key={`c-${tokenIndex}-${i}`} className="typed-char" data-typed-char style={{ "--ci": charIndex }}>
+                      {ch}
+                    </span>
+                  );
+                })}
+              </span>
+              {Array.from(trail).map((ch, i) => {
+                charIndex += 1;
+                return (
+                  <span key={`sp-${tokenIndex}-${i}`} className="typed-char typed-space" data-typed-char style={{ "--ci": charIndex }}>
+                    {ch}
+                  </span>
+                );
+              })}
+            </span>
+          );
+        })}
       </span>
     </Tag>
   );
