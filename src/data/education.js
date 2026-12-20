@@ -1,9 +1,9 @@
-﻿export const education = [
+export const education = [
   {
     id: "sd-hang-tuah",
     type: "school",
     name: "SD Hang Tuah Makassar",
-    period: "Kelas 1–4",
+    period: "Kelas 1?4",
     detail: "Menempuh pendidikan dasar di Makassar sampai kelas 4.",
   },
   {
@@ -17,7 +17,7 @@
     id: "sdn-pakisputih",
     type: "school",
     name: "SD Negeri Pakisputih",
-    period: "Kelas 5–6",
+    period: "Kelas 5?6",
     detail: "Melanjutkan dan menyelesaikan pendidikan dasar di sini.",
   },
   {
@@ -34,7 +34,7 @@
     period: "Saat ini",
     major: "Rekayasa Perangkat Lunak (RPL)",
     detail:
-      "Rekayasa Perangkat Lunak (RPL), kelas XI. Mempelajari dasar pengembangan perangkat lunak, pembuatan website, dan praktik membangun proyek sebagai bekal PKL dan dunia kerja.",
+      "Kelas XI. Mempelajari dasar pengembangan perangkat lunak, pembuatan website, dan praktik membangun proyek sebagai bekal PKL dan dunia kerja.",
     current: true,
   },
 ];

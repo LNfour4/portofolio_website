@@ -9,6 +9,27 @@ import { education } from "@/data/education";
 import { projects } from "@/data/projects";
 import { techStack } from "@/data/techStack";
 
+let _scrollDir = "down";
+let _scrollY = 0;
+let _scrollDirInit = false;
+function ensureScrollDir() {
+  if (_scrollDirInit || typeof window === "undefined") return;
+  _scrollDirInit = true;
+  _scrollY = window.scrollY || 0;
+  let raf = 0;
+  const onScroll = () => {
+    if (raf) return;
+    raf = window.requestAnimationFrame(() => {
+      raf = 0;
+      const y = window.scrollY || 0;
+      const delta = y - _scrollY;
+      if (Math.abs(delta) > 2) _scrollDir = delta > 0 ? "down" : "up";
+      _scrollY = y;
+    });
+  };
+  window.addEventListener("scroll", onScroll, { passive: true });
+}
+
 const navItems = [
   { label: "Home", href: "#home" },
   { label: "About", href: "#about" },
@@ -69,17 +90,26 @@ function TypedHeading({ as: Tag = "h2", text, className = "" }) {
     const caretEl = el.querySelector("[data-typed-caret]");
     if (!textEl || !caretEl) return;
 
-    let played = false;
     let raf = 0;
     let start = 0;
+    let running = false;
+    let wasVisible = false;
     const total = Math.max(1, text.length);
     const duration = Math.min(1200, Math.max(650, total * 22));
 
+    const stop = () => {
+      if (raf) window.cancelAnimationFrame(raf);
+      raf = 0;
+      running = false;
+    };
+
     const finish = () => {
+      stop();
       textEl.style.clipPath = "";
       caretEl.classList.remove("typed-caret-run");
       caretEl.classList.add("typed-caret-done");
       caretEl.style.left = "";
+      window.setTimeout(() => { caretEl.classList.remove("typed-caret-done"); }, 650);
     };
 
     const tick = (now) => {
@@ -91,13 +121,15 @@ function TypedHeading({ as: Tag = "h2", text, className = "" }) {
       if (t < 1) {
         raf = window.requestAnimationFrame(tick);
       } else {
-        window.setTimeout(finish, 180);
+        finish();
       }
     };
 
     const begin = () => {
-      if (played) return;
-      played = true;
+      if (running) return;
+      stop();
+      running = true;
+      caretEl.classList.remove("typed-caret-done");
       caretEl.classList.add("typed-caret-run");
       const startPct = Math.min(10, 100 / total);
       textEl.style.clipPath = `inset(0 ${100 - startPct}% 0 0)`;
@@ -109,28 +141,31 @@ function TypedHeading({ as: Tag = "h2", text, className = "" }) {
       });
     };
 
-    const rect = el.getBoundingClientRect();
-    const initiallyVisible = rect.top < window.innerHeight && rect.bottom > 0;
-    if (initiallyVisible) {
-      return;
-    }
+    const reset = () => {
+      stop();
+      textEl.style.clipPath = "";
+      caretEl.style.left = "";
+      caretEl.classList.remove("typed-caret-run", "typed-caret-done");
+    };
 
-    const observer = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          if (entry.isIntersecting) {
-            observer.disconnect();
-            begin();
-          }
-        });
-      },
-      { threshold: 0.01, rootMargin: "0px 0px 15% 0px" }
-    );
+    const observer = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        const ratio = entry.intersectionRatio;
+        if (entry.isIntersecting && ratio >= 0.2) {
+          if (!wasVisible) begin();
+          wasVisible = true;
+        } else if (!entry.isIntersecting || ratio <= 0.05) {
+          if (wasVisible) reset();
+          wasVisible = false;
+        }
+      });
+    }, { threshold: [0, 0.05, 0.2, 0.45], rootMargin: "0px 0px -5% 0px" });
 
     observer.observe(el);
     return () => {
       observer.disconnect();
-      if (raf) window.cancelAnimationFrame(raf);
+      stop();
+      reset();
     };
   }, [text]);
 
@@ -144,44 +179,72 @@ function TypedHeading({ as: Tag = "h2", text, className = "" }) {
   );
 }
 
-function Reveal({ as: Tag = "div", className = "", children, delay = 0 }) {
+function Reveal({ as: Tag = "div", className = "", children, delay = 0, y = 48 }) {
   const ref = useRef(null);
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
+    ensureScrollDir();
     const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (reduceMotion) return;
 
-    const reveal = () => {
-      el.classList.add("is-visible");
+    const show = (fromDir) => {
+      const d = fromDir || _scrollDir;
+      const enterY = d === "up" ? -Math.abs(y) : Math.abs(y);
+      el.style.setProperty("--reveal-y", `${enterY}px`);
+      el.style.transitionDelay = `${delay}ms`;
+      el.classList.add("reveal-ready");
+      el.classList.remove("is-leaving");
+      window.requestAnimationFrame(() => {
+        el.classList.add("is-visible");
+      });
     };
 
-    const rect = el.getBoundingClientRect();
-    const inView = rect.top < window.innerHeight && rect.bottom > 0;
-    if (inView) {
-      return;
-    }
-
-    el.classList.add("reveal-ready");
-    el.style.transitionDelay = `${delay}ms`;
+    const hide = (leaveDir) => {
+      if (!el.classList.contains("reveal-ready")) return;
+      const d = leaveDir || _scrollDir;
+      const exitY = d === "down" ? -28 : 28;
+      el.style.setProperty("--reveal-y", `${exitY}px`);
+      el.style.transitionDelay = "0ms";
+      el.classList.remove("is-visible");
+      el.classList.add("is-leaving");
+    };
 
     const observer = new IntersectionObserver(
       (entries) => {
         entries.forEach((entry) => {
-          if (entry.isIntersecting) {
-            reveal();
-            observer.unobserve(entry.target);
+          if (!el.classList.contains("reveal-ready")) {
+            const rect = entry.boundingClientRect;
+            const vh = window.innerHeight || 1;
+            const inView = rect.top < vh * 0.98 && rect.bottom > vh * 0.02;
+            if (!inView) {
+              el.style.setProperty("--reveal-y", `${Math.abs(y)}px`);
+              el.style.transitionDelay = `${delay}ms`;
+              el.classList.add("reveal-ready");
+            } else {
+              return;
+            }
+          }
+          const ratio = entry.intersectionRatio;
+          if (entry.isIntersecting && ratio >= 0.2) {
+            show(_scrollDir);
+          } else if (!entry.isIntersecting || ratio <= 0.05) {
+            const rect = entry.boundingClientRect;
+            const vh = window.innerHeight || 1;
+            if (rect.bottom <= 0) hide("down");
+            else if (rect.top >= vh) hide("up");
           }
         });
       },
-      { threshold: 0.01, rootMargin: "0px 0px 10% 0px" }
+      { threshold: [0, 0.05, 0.2, 0.4], rootMargin: "0px 0px -2% 0px" }
     );
+
     observer.observe(el);
     return () => {
       observer.disconnect();
       el.style.transitionDelay = "";
     };
-  }, [delay]);
+  }, [delay, y]);
 
   return <Tag ref={ref} className={`reveal ${className}`.trim()}>{children}</Tag>;
 }
@@ -526,7 +589,13 @@ function AboutPhoto({ src, alt }) {
 function TechLogo({ logo, name }) {
   return (
     <span className="flex h-10 w-10 items-center justify-center border border-subtle/70 bg-background text-text-primary" aria-hidden="true">
-      <Image src={logo} alt="" width={20} height={20} className="h-5 w-5 opacity-85 brightness-0 invert" />
+      <Image
+        src={logo}
+        alt=""
+        width={20}
+        height={20}
+        className="h-5 w-5 opacity-80 brightness-0 invert transition-[filter,opacity] duration-300 group-hover:opacity-100 group-hover:brightness-100 group-hover:invert-0"
+      />
     </span>
   );
 }
@@ -608,12 +677,12 @@ function EducationTimeline() {
                   <span className={`m-auto h-1.5 w-1.5 rounded-full ${isCurrent || isActive ? "bg-primary" : "bg-subtle"}`} />
                 </span>
                 <div className="grid gap-2 sm:grid-cols-[minmax(0,120px)_minmax(0,1fr)] sm:gap-6">
-                  <p className={`pt-0.5 text-[12px] tracking-[0.06em] ${isActive ? "text-primary" : "text-text-muted"}`}>{item.period || "?"}</p>
+                  <p className={`pt-0.5 text-[12px] tracking-[0.06em] ${isActive ? "text-primary" : "text-text-muted"}`}>{item.period || " "}</p>
                   <div>
-                    <p className="text-[12px] tracking-[0.06em] text-text-muted">{item.type === "transition" ? "Transisi" : "Pendidikan"}</p>
-                    <h3 className={`mt-2 font-display text-2xl font-semibold tracking-tight text-text-primary sm:text-[2rem] ${isActive ? "text-primary" : ""}`}>{item.name}</h3>
+                    <h3 className={`mt-1 font-display text-2xl font-semibold tracking-tight text-text-primary sm:text-[2rem] ${isActive ? "text-primary" : ""}`}>{item.name}</h3>
+                    {item.type === "transition" ? <p className="mt-3 text-[12px] tracking-[0.06em] text-text-muted">Transisi</p> : null}
                     {item.major ? <p className="mt-3 text-sm leading-6 text-text-secondary">{item.major}</p> : null}
-                    <p className="mt-3 max-w-2xl text-sm leading-7 text-text-secondary sm:text-base">{item.detail}</p>
+                    <p className="mt-3 max-w-3xl text-sm leading-7 text-text-secondary sm:text-base">{item.detail}</p>
                   </div>
                 </div>
               </li>
@@ -626,49 +695,44 @@ function EducationTimeline() {
 }
 
 function DreamUniversitySection() {
-  const ref = useRef(null);
   const [imageBroken, setImageBroken] = useState(false);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const items = Array.from(el.querySelectorAll("[data-dream-reveal]"));
-    if (reduceMotion) { items.forEach((item) => item.classList.add("is-visible")); return; }
-    items.forEach((item) => item.classList.add("dream-reveal-ready"));
-    const observer = new IntersectionObserver((entries) => {
-      entries.forEach((entry) => { if (entry.isIntersecting) { entry.target.classList.add("is-visible"); observer.unobserve(entry.target); } });
-    }, { threshold: 0.18 });
-    items.forEach((item) => observer.observe(item));
-    return () => observer.disconnect();
-  }, []);
-
   return (
     <section id="impian" aria-labelledby="impian-heading" className="border-t border-subtle/60 px-6 py-16 sm:py-20">
-      <div ref={ref} className="mx-auto max-w-6xl">
+      <div className="mx-auto max-w-6xl">
         <div className="grid gap-10 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] lg:items-end">
           <div>
-            <p data-dream-reveal style={{ transitionDelay: "0ms" }} className="dream-reveal text-[13px] font-medium tracking-[0.02em] text-text-secondary">Universitas impian</p>
-            <TypedHeading as="h2" text={dreamUniversity.name} className="mt-4 max-w-4xl font-display text-4xl font-semibold leading-[0.92] tracking-tight text-text-primary uppercase sm:text-5xl lg:text-6xl" />
-            <div data-dream-reveal style={{ transitionDelay: "160ms" }} className="dream-reveal mt-8 h-px w-full max-w-xl bg-subtle/70" aria-hidden="true" />
-            <p data-dream-reveal style={{ transitionDelay: "220ms" }} className="dream-reveal mt-6 max-w-xl text-base leading-8 text-text-secondary sm:text-lg">{dreamUniversity.note}</p>
-            <p data-dream-reveal style={{ transitionDelay: "320ms" }} className="dream-reveal mt-10 text-[12px] tracking-[0.06em] text-text-muted">{dreamUniversity.label}</p>
+            <Reveal>
+              <p className="section-marker"><span className="section-marker-index">06</span><span className="section-marker-label">Universitas impian</span></p>
+            </Reveal>
+            <Reveal delay={80}>
+              <TypedHeading as="h2" text={dreamUniversity.name} className="mt-4 max-w-4xl font-display text-4xl font-semibold leading-[0.92] tracking-tight text-text-primary uppercase sm:text-5xl lg:text-6xl" />
+            </Reveal>
+            <Reveal delay={140}><div className="mt-8 h-px w-full max-w-xl bg-subtle/70" aria-hidden="true" /></Reveal>
+            <Reveal delay={200}>
+              <p className="section-lead mt-6 text-base leading-8 text-text-secondary sm:text-lg">{dreamUniversity.note}</p>
+            </Reveal>
+            <Reveal delay={280}>
+              <p className="mt-10 text-[12px] tracking-[0.06em] text-text-muted">{dreamUniversity.label}</p>
+            </Reveal>
           </div>
-          <div data-dream-reveal style={{ transitionDelay: "180ms" }} className="dream-reveal border border-subtle/70 bg-surface/35 p-3 sm:p-4">
-            <div className="relative aspect-[4/3] overflow-hidden border border-subtle/60 bg-background">
-              {!imageBroken && dreamUniversity.image ? (
-                <Image src={dreamUniversity.image} alt={dreamUniversity.imageAlt} fill className="object-cover grayscale saturate-0 contrast-[1.02] brightness-[0.78]" sizes="(min-width: 1024px) 42vw, 100vw" onError={() => setImageBroken(true)} />
-              ) : (
-                <div className="absolute inset-0 bg-[linear-gradient(160deg,#1a1a1a_0%,#111111_45%,#181512_100%)]">
-                  <div className="absolute inset-0 bg-[repeating-linear-gradient(135deg,rgba(243,240,234,0.025)_0px,rgba(243,240,234,0.025)_1px,transparent_1px,transparent_10px)]" aria-hidden="true" />
-                  <div className="absolute inset-x-0 bottom-0 h-px bg-primary/50" aria-hidden="true" />
+          <Reveal delay={180} className="block">
+            <div className="border border-subtle/70 bg-surface/35 p-3 sm:p-4">
+              <div className="relative aspect-[4/3] overflow-hidden border border-subtle/60 bg-background">
+                {!imageBroken && dreamUniversity.image ? (
+                  <Image src={dreamUniversity.image} alt={dreamUniversity.imageAlt} fill className="object-cover grayscale saturate-0 contrast-[1.02] brightness-[0.78]" sizes="(min-width: 1024px) 42vw, 100vw" onError={() => setImageBroken(true)} />
+                ) : (
+                  <div className="absolute inset-0 bg-[linear-gradient(160deg,#1a1a1a_0%,#111111_45%,#181512_100%)]">
+                    <div className="absolute inset-0 bg-[repeating-linear-gradient(135deg,rgba(243,240,234,0.025)_0px,rgba(243,240,234,0.025)_1px,transparent_1px,transparent_10px)]" aria-hidden="true" />
+                    <div className="absolute inset-x-0 bottom-0 h-px bg-primary/50" aria-hidden="true" />
+                  </div>
+                )}
+                <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,transparent_35%,rgba(13,13,13,0.72)_100%)]" aria-hidden="true" />
+                <div className="absolute bottom-0 left-0 right-0 p-5 sm:p-6">
+                  <p className="font-display text-2xl font-semibold uppercase tracking-tight text-text-primary sm:text-3xl">{dreamUniversity.shortName}</p>
                 </div>
-              )}
-              <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,transparent_35%,rgba(13,13,13,0.72)_100%)]" aria-hidden="true" />
-              <div className="absolute bottom-0 left-0 right-0 p-5 sm:p-6">
-                <p className="font-display text-2xl font-semibold uppercase tracking-tight text-text-primary sm:text-3xl">{dreamUniversity.shortName}</p>
               </div>
             </div>
-          </div>
+          </Reveal>
         </div>
       </div>
     </section>
@@ -739,13 +803,13 @@ export default function Home() {
       <main id="home">
         <section aria-labelledby="hero-heading" className="px-6 pb-20 pt-20 sm:pb-28 sm:pt-28 lg:pb-32 lg:pt-32">
           <div className="mx-auto grid max-w-6xl gap-12 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,0.7fr)] lg:items-end">
-            <div className="max-w-4xl">
+            <div className="max-w-5xl">
               <p className="hero-reveal text-sm tracking-[0.02em] text-text-secondary [animation-delay:40ms]">Portfolio / 2026</p>
               <h1 id="hero-heading" className="hero-reveal mt-5 max-w-4xl font-display text-[2.6rem] font-semibold leading-[0.92] tracking-tight text-balance text-text-primary uppercase [animation-delay:120ms] sm:text-7xl lg:text-[6.25rem]">
                 Muhammad Abid <span className="text-primary">Atharmaja</span>
               </h1>
-              <p className="hero-reveal mt-8 max-w-2xl text-base leading-7 text-text-secondary [animation-delay:220ms] sm:text-lg">
-                Siswa RPL yang berfokus pada frontend, desain antarmuka, dan produk web yang rapi, jelas, dan bisa dipakai.
+              <p className="hero-reveal section-lead mt-8 text-base leading-7 text-text-secondary [animation-delay:220ms] sm:text-lg">
+                Siswa RPL yang berfokus pada frontend, desain antarmuka, dan produk web yang rapi, jelas, dan bisa&nbsp;dipakai.
               </p>
               <div className="hero-reveal mt-10 flex flex-wrap items-center gap-4 [animation-delay:320ms]">
                 <a href="#work" className="inline-flex items-center border border-primary bg-primary px-6 py-3 text-sm font-medium text-background transition-colors duration-200 hover:bg-transparent hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background">
@@ -758,8 +822,8 @@ export default function Home() {
             </div>
             <div className="hero-reveal border-t border-subtle/70 pt-6 [animation-delay:420ms] lg:border-l lg:border-t-0 lg:pl-8 lg:pt-0">
               <p className="text-[13px] font-medium tracking-[0.02em] text-text-muted">Fokus saat ini</p>
-              <p className="mt-4 max-w-sm text-base leading-7 text-text-secondary">
-                Membangun pengalaman web yang fungsional, mudah dipahami, dan punya karakter visual yang kuat.
+              <p className="mt-4 max-w-md text-base leading-7 text-text-secondary">
+                Membangun pengalaman web yang fungsional, mudah dipahami, dan punya karakter visual yang&nbsp;kuat.
               </p>
               <div className="mt-8 flex items-center gap-3 text-sm text-text-muted">
                 <span className="h-px w-10 bg-primary" aria-hidden="true" />
@@ -772,8 +836,8 @@ export default function Home() {
         <section id="about" aria-labelledby="about-heading" className="border-t border-subtle/60 px-6 py-16 sm:py-20">
           <div className="mx-auto max-w-6xl">
             <Reveal>
-              <div className="max-w-3xl">
-                <p className="text-[13px] font-medium tracking-[0.02em] text-text-secondary">Tentang</p>
+              <div className="max-w-6xl">
+                <p className="section-marker"><span className="section-marker-index">01</span><span className="section-marker-label">Tentang</span></p>
                 <TypedHeading as="h2" text="Proses di balik karya." className="mt-4 font-display text-4xl font-semibold tracking-tight text-text-primary sm:text-5xl" />
               </div>
             </Reveal>
@@ -801,10 +865,10 @@ export default function Home() {
         <section id="education" aria-labelledby="education-heading" className="border-t border-subtle/60 px-6 py-16 sm:py-20">
           <div className="mx-auto max-w-6xl">
             <Reveal>
-              <div className="max-w-3xl">
-                <p className="text-[13px] font-medium tracking-[0.02em] text-text-secondary">Pendidikan</p>
+              <div className="max-w-6xl">
+                <p className="section-marker"><span className="section-marker-index">02</span><span className="section-marker-label">Pendidikan</span></p>
                 <TypedHeading as="h2" text="Perjalanan belajar yang membentuk arah saya." className="mt-4 font-display text-4xl font-semibold tracking-tight text-text-primary sm:text-5xl" />
-                <p className="mt-5 max-w-2xl text-base leading-7 text-text-secondary">Riwayat pendidikan dari dasar sampai fokus ke Rekayasa Perangkat Lunak.</p>
+                <p className="section-lead mt-5 text-base leading-7 text-text-secondary sm:text-lg">Riwayat pendidikan dari dasar sampai fokus ke Rekayasa Perangkat&nbsp;Lunak.</p>
               </div>
             </Reveal>
             <EducationTimeline />
@@ -814,27 +878,38 @@ export default function Home() {
         <section id="stack" aria-labelledby="stack-heading" className="border-t border-subtle/60 px-6 py-16 sm:py-20">
           <div className="mx-auto max-w-6xl">
             <Reveal>
-              <div className="max-w-3xl">
-                <p className="text-[13px] font-medium tracking-[0.02em] text-text-secondary">Tech stack</p>
+              <div className="max-w-6xl">
+                <p className="section-marker"><span className="section-marker-index">04</span><span className="section-marker-label">Tech Stack</span></p>
                 <TypedHeading as="h2" text="Alat yang saya pakai untuk membangun." className="mt-4 font-display text-4xl font-semibold tracking-tight text-text-primary sm:text-5xl" />
-                <p className="mt-5 max-w-2xl text-base leading-7 text-text-secondary">Teknologi yang saya gunakan untuk merancang, membangun, dan mengembangkan produk web.</p>
+                <p className="section-lead mt-5 text-base leading-7 text-text-secondary sm:text-lg">Teknologi yang saya gunakan untuk merancang, membangun, dan mengembangkan produk&nbsp;web.</p>
               </div>
             </Reveal>
-            <ul className="mt-10 grid grid-cols-2 gap-px border border-subtle/60 bg-subtle/60 sm:grid-cols-3 lg:grid-cols-5">
-              {techStack.flatMap((group) => group.items.map((item) => ({ ...item, category: group.category }))).map((tech, index) => (
-                <li key={tech.name} className="bg-background">
-                  <Reveal delay={Math.min(index * 35, 280)} className="h-full">
-                    <div className="group flex h-full min-h-[132px] flex-col justify-between bg-background px-5 py-5 transition-[background-color,transform] duration-200 hover:-translate-y-0.5 hover:bg-surface/70">
-                      <TechLogo logo={tech.logo} name={tech.name} />
-                      <div className="mt-8">
-                        <p className="font-display text-xl font-semibold tracking-tight text-text-primary">{tech.name}</p>
-                        <p className="mt-2 text-[13px] leading-5 text-text-muted">{tech.category}</p>
-                      </div>
+            <div className="mt-10 space-y-5">
+              {techStack.map((group, groupIndex) => (
+                <Reveal key={group.id} delay={groupIndex * 90} className="block">
+                  <div className="border border-subtle/70 bg-surface/60 px-5 py-6 sm:px-7 sm:py-7">
+                    <div className="flex items-baseline justify-between gap-4 border-b border-subtle/50 pb-5">
+                      <h3 className="font-display text-2xl font-semibold tracking-tight text-text-primary sm:text-[2rem]">{group.title}</h3>
+                      <span className="text-[12px] tracking-[0.04em] text-text-muted">{String(group.items.length).padStart(2, "0")} item</span>
                     </div>
-                  </Reveal>
-                </li>
+                    <ul className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+                      {group.items.map((tech, itemIndex) => (
+                        <li key={tech.name} className="min-w-0">
+                          <Reveal delay={120 + groupIndex * 90 + itemIndex * 70} y={28} className="h-full">
+                            <div className="group flex h-full min-h-[132px] flex-col justify-between border border-subtle/40 bg-background/70 px-5 py-5 transition-[background-color,transform,border-color] duration-300 hover:-translate-y-1 hover:border-primary/30 hover:bg-background">
+                              <TechLogo logo={tech.logo} name={tech.name} />
+                              <div className="mt-8">
+                                <p className="font-display text-xl font-semibold tracking-tight text-text-primary">{tech.name}</p>
+                              </div>
+                            </div>
+                          </Reveal>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                </Reveal>
               ))}
-            </ul>
+            </div>
           </div>
         </section>
 
@@ -842,11 +917,11 @@ export default function Home() {
           <div className="mx-auto max-w-6xl">
             <Reveal>
               <div className="flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
-                <div className="max-w-3xl">
-                  <p className="text-[13px] font-medium tracking-[0.02em] text-text-secondary">Karya pilihan</p>
+                <div className="max-w-6xl">
+                  <p className="section-marker"><span className="section-marker-index">03</span><span className="section-marker-label">Karya pilihan</span></p>
                   <TypedHeading as="h2" text="Proyek yang sedang dan akan saya bangun." className="mt-4 font-display text-4xl font-semibold tracking-tight text-text-primary sm:text-5xl" />
                 </div>
-                <p className="max-w-sm text-sm leading-6 text-text-muted">Geser untuk melihat proyek lain. Klik kartu aktif untuk membaca detail.</p>
+                <p className="max-w-md text-sm leading-6 text-text-muted md:text-right">Geser untuk melihat proyek lain. Klik kartu aktif untuk membaca&nbsp;detail.</p>
               </div>
             </Reveal>
             <ProjectCarousel onOpen={openProject} />
@@ -857,10 +932,10 @@ export default function Home() {
           <section id="sertifikat" aria-labelledby="sertifikat-heading" className="border-t border-subtle/60 px-6 py-16 sm:py-20">
             <div className="mx-auto max-w-6xl">
               <Reveal>
-                <div className="max-w-3xl">
-                  <p className="text-[13px] font-medium tracking-[0.02em] text-text-secondary">Sertifikat</p>
+                <div className="max-w-6xl">
+                  <p className="section-marker"><span className="section-marker-index">05</span><span className="section-marker-label">Sertifikat</span></p>
                   <TypedHeading as="h2" text="Bukti belajar dan pencapaian." className="mt-4 font-display text-4xl font-semibold tracking-tight text-text-primary sm:text-5xl" />
-                  <p className="mt-5 max-w-2xl text-base leading-7 text-text-secondary">Sertifikat yang relevan dengan proses belajar dan pengembangan saya.</p>
+                  <p className="section-lead mt-5 text-base leading-7 text-text-secondary sm:text-lg">Sertifikat yang relevan dengan proses belajar dan pengembangan&nbsp;saya.</p>
                 </div>
               </Reveal>
               <div className="mt-10 grid gap-5 md:grid-cols-2 xl:grid-cols-3">
@@ -893,9 +968,9 @@ export default function Home() {
           <div className="mx-auto grid max-w-6xl gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)] lg:items-end">
             <Reveal>
               <div>
-                <p className="text-[13px] font-medium tracking-[0.02em] text-text-secondary">Kontak</p>
+                <p className="section-marker"><span className="section-marker-index">07</span><span className="section-marker-label">Kontak</span></p>
                 <TypedHeading as="h2" text="Mari terhubung." className="mt-4 max-w-3xl font-display text-4xl font-semibold tracking-tight text-text-primary sm:text-5xl" />
-                <p className="mt-5 max-w-xl text-base leading-7 text-text-secondary">Saya terbuka untuk diskusi, kolaborasi, atau kesempatan belajar baru.</p>
+                <p className="section-lead mt-5 text-base leading-7 text-text-secondary sm:text-lg">Saya terbuka untuk diskusi, kolaborasi, atau kesempatan belajar&nbsp;baru.</p>
               </div>
             </Reveal>
             <Reveal delay={100}>

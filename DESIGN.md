@@ -3,7 +3,7 @@
 ## Muhammad Abid Atharmaja — Personal Portfolio
 
 **Document:** DESIGN.md
-**Version:** 1.2
+**Version:** 1.3
 **Status:** Design Specification
 **Product:** Personal Portfolio Website
 **Owner:** Muhammad Abid Atharmaja
@@ -860,7 +860,13 @@ When a visual choice conflicts with usability, accessibility, or performance, pr
 
 ---
 
+# 17. PENGECUALIAN DISETUJUI
+
+- Penanda nama section (nomor + nama, Barlow Condensed, oranye) diizinkan untuk kejelasan navigasi visual; label kecil redup di atas judul tetap dilarang.
+
+---
+
 **END OF DESIGN SPECIFICATION**
 
 Project: Muhammad Abid Atharmaja Personal Portfolio
-Document Version: 1.2
+Document Version: 1.3

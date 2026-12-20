@@ -7,7 +7,7 @@
   ],
   closing:
     "Karena kemajuan dibangun melalui pengulangan, dan keunggulan dibentuk oleh pengalaman.",
-  quote: "Kuantitas Memiliki Kualitasnya Tersendiri",
+  quote: "Kuantitas memiliki kualitasnya tersendiri",
   photo: {
     src: "/about/abid.jpg",
     alt: "Foto Muhammad Abid Atharmaja",
