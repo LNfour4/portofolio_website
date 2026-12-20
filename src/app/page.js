@@ -23,7 +23,7 @@ function ensureScrollDir() {
       raf = 0;
       const y = window.scrollY || 0;
       const delta = y - _scrollY;
-      if (Math.abs(delta) > 2) _scrollDir = delta > 0 ? "down" : "up";
+      if (Math.abs(delta) > 200) _scrollDir = delta > 0 ? "down" : "up";
       _scrollY = y;
     });
   };
@@ -284,7 +284,7 @@ function TypedHeading({ as: Tag = "h2", text, className = "" }) {
 
   const tokens = text.match(/\S+\s*/g) || [text];
   let charIndex = -1;
-
+// animasi ketikz //
   return (
     <Tag ref={ref} className={className} aria-label={text}>
       <span className="typed-wrap" aria-hidden="true">
@@ -1002,9 +1002,15 @@ function EducationTimeline() {
                   <p className={`pt-0.5 text-[12px] tracking-[0.06em] ${isActive ? "text-primary" : "text-text-muted"}`}>{item.period || " "}</p>
                   <div>
                     <h3 className={`mt-1 font-display text-2xl font-semibold tracking-tight text-text-primary sm:text-[2rem] ${isActive ? "text-primary" : ""}`}>{item.name}</h3>
-                    {item.type === "transition" ? <p className="mt-3 text-[12px] tracking-[0.06em] text-text-muted">Transisi</p> : null}
                     {item.major ? <p className="mt-3 text-sm leading-6 text-text-secondary">{item.major}</p> : null}
-                    <p className="mt-3 max-w-3xl text-sm leading-7 text-text-secondary sm:text-base">{item.detail}</p>
+                    {Array.isArray(item.lines) ? (
+                      <div className="mt-3 max-w-3xl space-y-1">
+                        {item.lines.map((line) => (
+                          <p key={line} className="text-sm leading-7 text-text-secondary sm:text-base">{line}</p>
+                        ))}
+                      </div>
+                    ) : null}
+                    {item.detail ? <p className="mt-3 max-w-3xl text-sm leading-7 text-text-secondary sm:text-base">{item.detail}</p> : null}
                   </div>
                 </div>
               </li>
