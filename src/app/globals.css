@@ -196,27 +196,9 @@ body {
   transform: none;
 }
 
-.timeline-ready .timeline-item {
-  opacity: 0.35;
-  transform: translateY(14px);
-  transition-property: opacity, transform;
-  transition-duration: 360ms;
-  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.timeline-ready .timeline-item.is-visible {
-  opacity: 0.72;
-  transform: translateY(0);
-}
-
-.timeline-ready .timeline-item.is-active {
+.timeline-item {
   opacity: 1;
-  transform: translateY(0);
-}
-
-.timeline-progress-fill {
-  transform-origin: top;
-  transform: scaleY(var(--timeline-progress, 0));
+  transform: none;
 }
 
 .dream-reveal {
@@ -321,9 +303,7 @@ body {
   .reveal-ready.is-visible,
   .dream-reveal-ready,
   .dream-reveal-ready.is-visible,
-  .timeline-ready .timeline-item,
-  .timeline-ready .timeline-item.is-visible,
-  .timeline-ready .timeline-item.is-active {
+  .timeline-item {
     opacity: 1 !important;
     transform: none !important;
   }

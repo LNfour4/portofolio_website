@@ -923,85 +923,22 @@ function TechLogo({ logo, name }) {
 }
 
 function EducationTimeline() {
-  const sectionRef = useRef(null);
-  const listRef = useRef(null);
-  const [activeId, setActiveId] = useState(education[0]?.id || "");
-
-  useEffect(() => {
-    const section = sectionRef.current;
-    const list = listRef.current;
-    if (!section || !list) return;
-    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const items = Array.from(list.querySelectorAll("[data-timeline-id]"));
-    let raf = 0;
-
-    const updateProgress = () => {
-      raf = 0;
-      const rect = section.getBoundingClientRect();
-      const vh = window.innerHeight || 1;
-      const start = vh * 0.72;
-      const end = vh * 0.18;
-      const total = rect.height - (vh - end) * 0.35;
-      const progressed = start - rect.top;
-      const p = total > 0 ? Math.min(1, Math.max(0, progressed / total)) : 0;
-      section.style.setProperty("--timeline-progress", String(p));
-    };
-
-    const onScroll = () => { if (raf) return; raf = window.requestAnimationFrame(updateProgress); };
-
-    if (reduceMotion) {
-      items.forEach((item) => item.classList.add("is-visible", "is-active"));
-      section.style.setProperty("--timeline-progress", "1");
-      return;
-    }
-
-    list.classList.add("timeline-ready");
-    updateProgress();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("resize", onScroll);
-
-    const observer = new IntersectionObserver((entries) => {
-      entries.forEach((entry) => { if (entry.isIntersecting) entry.target.classList.add("is-visible"); });
-      let best = null;
-      let bestDist = Infinity;
-      items.forEach((item) => {
-        if (!item.classList.contains("is-visible")) return;
-        const rect = item.getBoundingClientRect();
-        const center = rect.top + rect.height / 2;
-        const dist = Math.abs(center - (window.innerHeight || 1) * 0.45);
-        if (dist < bestDist) { bestDist = dist; best = item; }
-      });
-      items.forEach((item) => item.classList.toggle("is-active", item === best));
-      if (best) setActiveId(best.getAttribute("data-timeline-id") || "");
-    }, { rootMargin: "-10% 0px -20% 0px", threshold: [0.2, 0.45, 0.7] });
-
-    items.forEach((item) => observer.observe(item));
-    return () => {
-      observer.disconnect();
-      if (raf) window.cancelAnimationFrame(raf);
-      window.removeEventListener("scroll", onScroll);
-      window.removeEventListener("resize", onScroll);
-    };
-  }, []);
-
   return (
-    <div ref={sectionRef} className="mt-8">
-      <div ref={listRef} className="relative pl-8 sm:pl-10">
+    <div className="mt-8">
+      <div className="relative pl-8 sm:pl-10">
         <div className="absolute bottom-1 left-[7px] top-1 w-px bg-subtle/70" aria-hidden="true" />
-        <div className="timeline-progress-fill absolute bottom-1 left-[7px] top-1 w-px bg-primary/70" aria-hidden="true" />
         <ol className="space-y-8 sm:space-y-10">
-          {education.map((item) => {
-            const isActive = activeId === item.id;
+          {education.map((item, index) => {
             const isCurrent = Boolean(item.current);
             return (
-              <li key={item.id} data-timeline-id={item.id} className={`timeline-item relative pl-6 sm:pl-8 ${isActive ? "is-active" : ""}`}>
-                <span className={`absolute -left-[1.45rem] top-1.5 inline-flex h-3.5 w-3.5 rounded-full border ${isCurrent ? "border-primary bg-primary/20" : "border-subtle bg-background"} ${isActive ? "scale-110 border-primary/80" : ""}`} aria-hidden="true">
-                  <span className={`m-auto h-1.5 w-1.5 rounded-full ${isCurrent || isActive ? "bg-primary" : "bg-subtle"}`} />
+              <Reveal as="li" key={item.id} delay={index * 90} y={24} className="timeline-item relative pl-6 sm:pl-8">
+                <span className={`absolute -left-[1.45rem] top-1.5 inline-flex h-3.5 w-3.5 rounded-full border ${isCurrent ? "border-primary bg-primary/20" : "border-subtle bg-background"}`} aria-hidden="true">
+                  <span className={`m-auto h-1.5 w-1.5 rounded-full ${isCurrent ? "bg-primary" : "bg-subtle"}`} />
                 </span>
                 <div className="grid gap-2 sm:grid-cols-[minmax(0,120px)_minmax(0,1fr)] sm:gap-6">
-                  <p className={`pt-0.5 text-[12px] tracking-[0.06em] ${isActive ? "text-primary" : "text-text-muted"}`}>{item.period || " "}</p>
+                  <p className="pt-0.5 text-[12px] tracking-[0.06em] text-text-muted">{item.period || " "}</p>
                   <div>
-                    <h3 className={`mt-1 font-display text-2xl font-semibold tracking-tight text-text-primary sm:text-[2rem] ${isActive ? "text-primary" : ""}`}>{item.name}</h3>
+                    <h3 className="mt-1 font-display text-2xl font-semibold tracking-tight text-text-primary sm:text-[2rem]">{item.name}</h3>
                     {item.major ? <p className="mt-3 text-sm leading-6 text-text-secondary">{item.major}</p> : null}
                     {Array.isArray(item.lines) ? (
                       <div className="mt-3 max-w-3xl space-y-1">
@@ -1013,7 +950,7 @@ function EducationTimeline() {
                     {item.detail ? <p className="mt-3 max-w-3xl text-sm leading-7 text-text-secondary sm:text-base">{item.detail}</p> : null}
                   </div>
                 </div>
-              </li>
+              </Reveal>
             );
           })}
         </ol>
@@ -1182,7 +1119,7 @@ export default function Home() {
                 <Reveal delay={440}>
                   <div className="mt-8 border-l border-primary/60 pl-5">
                     <p className="text-base leading-8 text-text-primary">{aboutContent.closing}</p>
-                    <p className="mt-4 font-display text-2xl font-semibold tracking-tight text-primary sm:text-3xl">?{aboutContent.quote}?</p>
+                    <p className="mt-4 font-display text-2xl font-semibold tracking-tight text-primary sm:text-3xl">&ldquo;{aboutContent.quote}&rdquo;</p>
                   </div>
                 </Reveal>
               </div>
@@ -1329,7 +1266,7 @@ export default function Home() {
           <div className="flex items-center gap-5 text-sm text-text-secondary">
             <a href="mailto:work.abidathar@gmail.com" className="transition-colors duration-200 hover:text-primary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary">Email</a>
             <a href="https://github.com/MuhammadAbidAththar" target="_blank" rel="noreferrer noopener" className="transition-colors duration-200 hover:text-primary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary">GitHub</a>
-            <span className="text-text-muted">? 2026</span>
+            <span className="text-text-muted">&copy; 2026</span>
           </div>
         </div>
       </footer>
