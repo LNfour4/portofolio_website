@@ -17,18 +17,13 @@ function ensureScrollDir() {
   if (_scrollDirInit || typeof window === "undefined") return;
   _scrollDirInit = true;
   _scrollY = window.scrollY || 0;
-  let raf = 0;
   const onScroll = () => {
-    if (raf) return;
-    raf = window.requestAnimationFrame(() => {
-      raf = 0;
-      const y = window.scrollY || 0;
-      const delta = y - _scrollY;
-      const vh = window.innerHeight || 1;
-      if (Math.abs(delta) > 200) _scrollDir = delta > 0 ? "down" : "up";
-      if (Math.abs(delta) > vh * 1.5) _scrollJumpUntil = performance.now() + 220;
-      _scrollY = y;
-    });
+    const y = window.scrollY || 0;
+    const delta = y - _scrollY;
+    const vh = window.innerHeight || 1;
+    if (Math.abs(delta) > 200) _scrollDir = delta > 0 ? "down" : "up";
+    if (Math.abs(delta) > vh * 1.5) _scrollJumpUntil = performance.now() + 220;
+    _scrollY = y;
   };
   window.addEventListener("scroll", onScroll, { passive: true });
 }
@@ -342,41 +337,38 @@ function Reveal({ as: Tag = "div", className = "", children, delay = 0, y = 48, 
     ensureScrollDir();
     const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (reduceMotion) return;
+    let raf = 0;
 
     const show = (fromDir, instant = false) => {
       const d = fromDir || _scrollDir;
       const enterY = d === "up" ? -Math.abs(y) : Math.abs(y);
+      if (raf) window.cancelAnimationFrame(raf);
+      raf = 0;
       el.style.setProperty("--reveal-y", `${instant ? 0 : enterY}px`);
       el.style.transitionDelay = instant ? "0ms" : `${delay}ms`;
       el.classList.add("reveal-ready");
       el.classList.remove("is-leaving");
-      el.querySelectorAll(".timeline-period, .timeline-dot, .timeline-title, .timeline-body").forEach((child) => {
-        child.style.opacity = instant ? "1" : "";
-        child.style.transform = instant ? "none" : "";
-        child.style.transition = instant ? "none" : "";
-      });
       if (instant) {
-        el.style.transition = "none";
+        el.classList.add("reveal-instant");
         el.classList.add("is-visible");
-        window.requestAnimationFrame(() => { el.style.transition = ""; });
+        raf = window.requestAnimationFrame(() => { el.classList.remove("reveal-instant"); });
         return;
       }
-      window.requestAnimationFrame(() => {
+      el.classList.remove("reveal-instant");
+      raf = window.requestAnimationFrame(() => {
         el.classList.add("is-visible");
       });
     };
 
     const hide = (leaveDir) => {
       if (!el.classList.contains("reveal-ready")) return;
+      if (raf) window.cancelAnimationFrame(raf);
+      raf = 0;
       const d = leaveDir || _scrollDir;
       const exitY = d === "down" ? -28 : 28;
       el.style.setProperty("--reveal-y", `${exitY}px`);
       el.style.transitionDelay = "0ms";
-      el.querySelectorAll(".timeline-period, .timeline-dot, .timeline-title, .timeline-body").forEach((child) => {
-        child.style.opacity = "";
-        child.style.transform = "";
-        child.style.transition = "";
-      });
+      el.classList.remove("reveal-instant");
       el.classList.remove("is-visible");
       el.classList.add("is-leaving");
     };
@@ -401,8 +393,9 @@ function Reveal({ as: Tag = "div", className = "", children, delay = 0, y = 48, 
           const vh = window.innerHeight || 1;
           const jumped = instantOnJump && performance.now() < _scrollJumpUntil;
           const centered = rect.top <= vh * 0.25 && rect.bottom >= vh * 0.75;
-          if (jumped && (!entry.isIntersecting || ratio <= 0.05)) {
-            show(rect.bottom <= 0 ? "down" : "up", true);
+          const skipped = _scrollDir === "up" ? rect.top >= vh : rect.bottom <= 0;
+          if (jumped && skipped) {
+            show(_scrollDir, true);
             return;
           }
           if (entry.isIntersecting && ratio >= enterRatio) {
@@ -410,6 +403,7 @@ function Reveal({ as: Tag = "div", className = "", children, delay = 0, y = 48, 
           } else if (!entry.isIntersecting || ratio <= 0.05) {
             if (rect.bottom <= 0) hide("down");
             else if (rect.top >= vh) hide("up");
+            else if (instantOnJump) hide(_scrollDir);
           }
         });
       },
@@ -419,13 +413,9 @@ function Reveal({ as: Tag = "div", className = "", children, delay = 0, y = 48, 
     observer.observe(el);
     return () => {
       observer.disconnect();
-      el.style.transition = "";
+      if (raf) window.cancelAnimationFrame(raf);
       el.style.transitionDelay = "";
-      el.querySelectorAll(".timeline-period, .timeline-dot, .timeline-title, .timeline-body").forEach((child) => {
-        child.style.opacity = "";
-        child.style.transform = "";
-        child.style.transition = "";
-      });
+      el.classList.remove("reveal-instant");
     };
   }, [delay, y, enterRatio, instantOnJump]);
 
@@ -963,24 +953,24 @@ function EducationTimeline() {
     const timeline = timelineRef.current;
     const fill = fillRef.current;
     if (!timeline || !fill) return;
+    const dots = dotRefs.current;
 
     let alive = true;
     const state = {
       height: 1,
       dotY: [],
       fillDisplay: 0,
-      lit: [],
+      lit: dots.map(() => false),
       raf: 0,
       running: false,
       resizeTimer: 0,
-      justTimers: [],
       paused: false,
     };
 
     const measure = () => {
       const rect = timeline.getBoundingClientRect();
       state.height = Math.max(1, rect.height);
-      state.dotY = dotRefs.current.map((dot) => {
+      state.dotY = dots.map((dot) => {
         if (!dot) return 0;
         let y = dot.offsetHeight / 2;
         let node = dot;
@@ -1003,20 +993,9 @@ function EducationTimeline() {
         const nextLit = state.fillDisplay >= dotY;
         if (state.lit[index] === nextLit) return;
         state.lit[index] = nextLit;
-        const dot = dotRefs.current[index];
+        const dot = dots[index];
         if (!dot) return;
         dot.classList.toggle("is-lit", nextLit);
-        if (state.justTimers[index]) window.clearTimeout(state.justTimers[index]);
-        if (nextLit) {
-          dot.classList.add("just-lit");
-          state.justTimers[index] = window.setTimeout(() => {
-            dot.classList.remove("just-lit");
-            state.justTimers[index] = 0;
-          }, 460);
-        } else {
-          dot.classList.remove("just-lit");
-          state.justTimers[index] = 0;
-        }
       });
     };
 
@@ -1094,7 +1073,7 @@ function EducationTimeline() {
       alive = false;
       stop();
       window.clearTimeout(state.resizeTimer);
-      state.justTimers.forEach((timer) => window.clearTimeout(timer));
+      dots.forEach((dot) => { dot?.classList.remove("is-lit"); });
       if (state.ro) state.ro.disconnect();
       else window.removeEventListener("resize", onResize);
       window.removeEventListener("scroll", requestTick);
@@ -1103,7 +1082,7 @@ function EducationTimeline() {
   }, [reduceMotion]);
 
   return (
-    <div className="mt-8" ref={timelineRef}>
+    <div className="relative mt-8" ref={timelineRef}>
       <div className="relative pl-8 sm:pl-10">
         <div className="absolute bottom-1 left-[7px] top-1 w-px bg-subtle/70" aria-hidden="true">
           {!reduceMotion ? <div ref={fillRef} className="timeline-fill h-full w-full origin-top bg-primary" aria-hidden="true" /> : null}
@@ -1111,8 +1090,18 @@ function EducationTimeline() {
         <ol className="space-y-8 sm:space-y-10">
           {education.map((item, index) => {
             const isCurrent = Boolean(item.current);
+            let bodyIndex = 0;
+            const bodyClass = () => `timeline-body timeline-body-${bodyIndex++}`;
             return (
-              <Reveal as="li" key={item.id} delay={index * 90} y={28} className="timeline-item relative pl-6 sm:pl-8">
+              <Reveal
+                as="li"
+                key={item.id}
+                delay={index * 90}
+                y={28}
+                enterRatio={0.25}
+                instantOnJump
+                className="timeline-item relative pl-6 sm:pl-8"
+              >
                 <span
                   ref={(el) => { dotRefs.current[index] = el; }}
                   className={`timeline-dot absolute -left-[1.45rem] top-1.5 inline-flex h-3.5 w-3.5 rounded-full border border-subtle bg-background ${isCurrent ? "is-current" : ""}`}
@@ -1124,15 +1113,15 @@ function EducationTimeline() {
                   <p className="timeline-period pt-0.5 text-[12px] tracking-[0.06em] text-text-muted">{item.period || " "}</p>
                   <div>
                     <h3 className="timeline-title mt-1 font-display text-2xl font-semibold tracking-tight text-primary sm:text-[2rem]">{item.name}</h3>
-                    {item.major ? <p className="timeline-body mt-3 text-sm leading-6 text-text-secondary">{item.major}</p> : null}
+                    {item.major ? <p className={`${bodyClass()} mt-3 text-sm leading-6 text-text-secondary`}>{item.major}</p> : null}
                     {Array.isArray(item.lines) ? (
-                      <div className="timeline-body mt-3 max-w-3xl space-y-1">
+                      <div className={`${bodyClass()} mt-3 max-w-3xl space-y-1`}>
                         {item.lines.map((line) => (
                           <p key={line} className="text-sm leading-7 text-text-secondary sm:text-base">{line}</p>
                         ))}
                       </div>
                     ) : null}
-                    {item.detail ? <p className="timeline-body mt-3 max-w-3xl text-sm leading-7 text-text-secondary sm:text-base">{item.detail}</p> : null}
+                    {item.detail ? <p className={`${bodyClass()} mt-3 max-w-3xl text-sm leading-7 text-text-secondary sm:text-base`}>{item.detail}</p> : null}
                   </div>
                 </div>
               </Reveal>
