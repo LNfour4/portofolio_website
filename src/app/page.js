@@ -942,13 +942,14 @@ function AboutPhoto({ src, alt }) {
 
 function TechLogo({ logo, name }) {
   return (
-    <span className="flex h-10 w-10 items-center justify-center border border-subtle/70 bg-background text-text-primary" aria-hidden="true">
+    <span className="flex h-12 w-12 items-center justify-center" aria-hidden="true">
       <Image
         src={logo}
         alt=""
-        width={20}
-        height={20}
-        className="h-5 w-5 opacity-80 brightness-0 invert transition-[filter,opacity] duration-300 group-hover:opacity-100 group-hover:brightness-100 group-hover:invert-0"
+        width={48}
+        height={48}
+        unoptimized
+        className="tech-logo h-11 w-11 object-contain transition-transform duration-200 ease-out"
       />
     </span>
   );
@@ -1925,23 +1926,20 @@ export default function Home() {
                 <p className="section-lead mt-5 text-base leading-7 text-text-secondary sm:text-lg">Teknologi yang saya gunakan untuk merancang, membangun, dan mengembangkan produk&nbsp;web.</p>
               </div>
             </Reveal>
-            <div className="mt-10 space-y-5">
+            <div className="mt-10 grid gap-5 xl:grid-cols-3 xl:items-stretch">
               {techStack.map((group, groupIndex) => (
-                <Reveal key={group.id} delay={groupIndex * 90} className="block">
-                  <div className="border border-subtle/70 bg-surface/60 px-5 py-6 sm:px-7 sm:py-7">
-                    <div className="flex items-baseline justify-between gap-4 border-b border-subtle/50 pb-5">
-                      <h3 className="font-display text-2xl font-semibold tracking-tight text-text-primary sm:text-[2rem]">{group.title}</h3>
-                      <span className="text-[12px] tracking-[0.04em] text-text-muted">{String(group.items.length).padStart(2, "0")} item</span>
+                <Reveal key={group.id} delay={groupIndex * 90} className="block h-full">
+                  <div className="flex h-full flex-col border border-subtle/70 bg-surface/45 p-5 sm:p-6">
+                    <div className="pb-4">
+                      <h3 className="font-display text-2xl font-semibold tracking-tight text-text-primary sm:text-[1.75rem]">{group.title}</h3>
                     </div>
-                    <ul className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+                    <ul className="grid grid-cols-2 gap-3 sm:grid-cols-2 lg:gap-4">
                       {group.items.map((tech, itemIndex) => (
                         <li key={tech.name} className="min-w-0">
-                          <Reveal delay={120 + groupIndex * 90 + itemIndex * 70} y={28} className="h-full">
-                            <div className="group flex h-full min-h-[132px] flex-col justify-between border border-subtle/40 bg-background/70 px-5 py-5 transition-[background-color,transform,border-color] duration-300 hover:-translate-y-1 hover:border-primary/30 hover:bg-background">
+                          <Reveal delay={100 + groupIndex * 90 + itemIndex * 60} y={16} x={0} className="h-full">
+                            <div className="tech-card group relative flex aspect-[1/1.02] min-h-[136px] flex-col items-center justify-center border border-subtle bg-surface px-3 py-4 text-center sm:min-h-[144px] sm:px-4">
                               <TechLogo logo={tech.logo} name={tech.name} />
-                              <div className="mt-8">
-                                <p className="font-display text-xl font-semibold tracking-tight text-text-primary">{tech.name}</p>
-                              </div>
+                              <p className="mt-4 font-display text-[15px] font-medium leading-5 tracking-[0.01em] text-text-primary [text-wrap:balance] sm:text-base">{tech.name}</p>
                             </div>
                           </Reveal>
                         </li>

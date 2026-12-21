@@ -3,7 +3,7 @@
 ## Muhammad Abid Atharmaja — Personal Portfolio
 
 **Document:** DESIGN.md
-**Version:** 1.4
+**Version:** 1.5
 **Status:** Design Specification
 **Product:** Personal Portfolio Website
 **Owner:** Muhammad Abid Atharmaja
@@ -864,10 +864,11 @@ When a visual choice conflicts with usability, accessibility, or performance, pr
 
 - Penanda nama section (nomor + nama, Barlow Condensed, oranye) diizinkan untuk kejelasan navigasi visual; label kecil redup di atas judul tetap dilarang.
 - 2026-12-20: Cincin cahaya lembut (opacity maksimal 0.35, hanya `transform` dan `opacity`) pada titik timeline Pendidikan yang tersentuh isi garis oranye. Tidak boleh dipakai di komponen lain.
+- 2026-12-21: Garis tepi oranye bercahaya (opacity maksimal 0.35, hanya saat hover, hanya `opacity` dan `transform`) pada kartu Tech Stack. Tidak boleh dipakai di komponen lain, dan tidak boleh ada glow permanen.
 
 ---
 
 **END OF DESIGN SPECIFICATION**
 
 Project: Muhammad Abid Atharmaja Personal Portfolio
-Document Version: 1.4
+Document Version: 1.5

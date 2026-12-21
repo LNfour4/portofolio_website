@@ -415,6 +415,37 @@ body {
   transform: translate(14px, 14px);
 }
 
+.tech-card {
+  border-radius: 12px;
+  transition: border-color 220ms ease, transform 220ms ease;
+}
+
+.tech-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: 0 0 0 1px rgba(255, 128, 0, 0.9), 0 0 18px rgba(255, 128, 0, 0.35);
+  opacity: 0;
+  transition: opacity 220ms ease;
+  pointer-events: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .tech-card:hover {
+    border-color: var(--color-primary);
+    transform: translateY(-2px);
+  }
+
+  .tech-card:hover::before {
+    opacity: 1;
+  }
+
+  .tech-card:hover .tech-logo {
+    transform: scale(1.06);
+  }
+}
+
 @media (min-width: 768px) {
   .carousel-item {
     width: min(44vw, 430px);
