@@ -2,6 +2,8 @@
 
 import Image from "next/image";
 import { useCallback, useEffect, useRef, useState } from "react";
+import SwordProgress, { buildSword } from "@/components/SwordProgress";
+import { registerScrollFill, scheduleScrollFill } from "@/hooks/useScrollFill";
 import { aboutContent } from "@/data/about";
 import { certificates } from "@/data/certificates";
 import { dreamUniversity } from "@/data/dream";
@@ -957,47 +959,52 @@ function TechLogo({ logo, name }) {
 
 function EducationTimeline() {
   const timelineRef = useRef(null);
-  const fillRef = useRef(null);
   const dotRefs = useRef([]);
   const reduceMotion = usePrefersReducedMotion();
+  const [swordScale, setSwordScale] = useState(0.8);
+  const [swordHeight, setSwordHeight] = useState(560);
+  const [progress, setProgress] = useState(1);
+
+  useEffect(() => {
+    const pickScale = () => (window.innerWidth < 640 ? 0.8 : 1);
+    const apply = () => setSwordScale(pickScale());
+    apply();
+    window.addEventListener("resize", apply);
+    return () => window.removeEventListener("resize", apply);
+  }, []);
 
   useEffect(() => {
     const timeline = timelineRef.current;
-    const fill = fillRef.current;
-    if (!timeline || !fill) return;
+    if (!timeline) return;
     const dots = dotRefs.current;
-
-    let alive = true;
+    const geom = buildSword(swordScale, 120);
+    const tipReserve = Math.max(geom.tipH * 0.72, 24 * swordScale);
     const state = {
-      height: 1,
-      dotY: [],
-      fillDisplay: 0,
+      topAbs: 0,
+      swordH: Math.max(geom.H, 160),
+      dotY: dots.map(() => 0),
+      fillDisplay: 1,
       lit: dots.map(() => false),
-      raf: 0,
-      running: false,
+      ro: null,
       resizeTimer: 0,
-      paused: false,
+      lastProgress: -1,
     };
 
     const measure = () => {
+      const scrollY = window.scrollY || window.pageYOffset || 0;
       const rect = timeline.getBoundingClientRect();
-      state.height = Math.max(1, rect.height);
+      state.topAbs = rect.top + scrollY;
       state.dotY = dots.map((dot) => {
         if (!dot) return 0;
-        let y = dot.offsetHeight / 2;
-        let node = dot;
-        while (node && node !== timeline) {
-          const parent = node.offsetParent;
-          if (!parent || !timeline.contains(parent)) break;
-          y += node.offsetTop;
-          node = parent;
-        }
-        return y;
+        const r = dot.getBoundingClientRect();
+        return (r.top + scrollY) - state.topAbs + r.height / 2;
       });
-    };
-
-    const renderFill = () => {
-      fill.style.transform = `scaleY(${Math.max(0, Math.min(1, state.fillDisplay / state.height))})`;
+      const h = Math.max(1, rect.height);
+      const lastDotY = state.dotY.length ? state.dotY[state.dotY.length - 1] : h;
+      const nextSwordH = Math.max(buildSword(swordScale, 120).H, h, lastDotY + tipReserve);
+      state.swordH = nextSwordH;
+      setSwordHeight((prev) => (Math.abs(prev - nextSwordH) > 0.5 ? nextSwordH : prev));
+      return nextSwordH;
     };
 
     const syncDots = () => {
@@ -1006,100 +1013,92 @@ function EducationTimeline() {
         if (state.lit[index] === nextLit) return;
         state.lit[index] = nextLit;
         const dot = dots[index];
-        if (!dot) return;
-        dot.classList.toggle("is-lit", nextLit);
+        if (dot) dot.classList.toggle("is-lit", nextLit);
       });
     };
 
-    const readTarget = () => {
-      const top = timeline.getBoundingClientRect().top;
-      return Math.max(0, Math.min(state.height, window.innerHeight * 0.6 - top));
+    const setProgressIfNeeded = (next) => {
+      if (Math.abs(state.lastProgress - next) < 0.001) return;
+      state.lastProgress = next;
+      setProgress(next);
     };
 
-    const stop = () => {
-      if (state.raf) window.cancelAnimationFrame(state.raf);
-      state.raf = 0;
-      state.running = false;
-      fill.style.willChange = "auto";
+    const computeTarget = (vh, scrollY) => {
+      const top = state.topAbs - scrollY;
+      return Math.max(0, Math.min(state.swordH, vh * 0.6 - top));
     };
 
-    const tick = () => {
-      const target = readTarget();
-      const diff = target - state.fillDisplay;
-      if (Math.abs(diff) > window.innerHeight * 1.5) state.fillDisplay = target;
-      else if (Math.abs(diff) < 0.5) state.fillDisplay = target;
-      else state.fillDisplay += diff * 0.2;
-      renderFill();
-      syncDots();
-      if (Math.abs(target - state.fillDisplay) < 0.5) stop();
-      else state.raf = window.requestAnimationFrame(tick);
+    measure();
+    const vh0 = window.innerHeight || 1;
+    const sy0 = window.scrollY || window.pageYOffset || 0;
+    state.fillDisplay = computeTarget(vh0, sy0);
+    syncDots();
+    setProgressIfNeeded(Math.max(0, Math.min(1, state.fillDisplay / Math.max(1, state.swordH))));
+
+    const item = {
+      update: (vh, scrollY) => {
+        const target = computeTarget(vh, scrollY);
+        const diff = target - state.fillDisplay;
+        const jump = Math.abs(diff) > vh * 1.5;
+        if (jump || Math.abs(diff) < 0.5) state.fillDisplay = target;
+        else state.fillDisplay += diff * 0.2;
+        syncDots();
+        const next = Math.max(0, Math.min(1, state.fillDisplay / Math.max(1, state.swordH)));
+        setProgressIfNeeded(next);
+        return Math.abs(target - state.fillDisplay) >= 0.5;
+      },
     };
 
-    const requestTick = () => {
-      if (state.paused || state.running) return;
-      state.running = true;
-      fill.style.willChange = "transform";
-      state.raf = window.requestAnimationFrame(tick);
-    };
+    const unregister = registerScrollFill(item);
 
     const onResize = () => {
       window.clearTimeout(state.resizeTimer);
       state.resizeTimer = window.setTimeout(() => {
         measure();
-        state.fillDisplay = readTarget();
-        renderFill();
-        syncDots();
-        requestTick();
+        scheduleScrollFill();
       }, 80);
     };
 
-    const onVisibility = () => {
-      state.paused = document.hidden;
-      if (state.paused) stop();
-      else requestTick();
-    };
-
-    measure();
-    state.fillDisplay = readTarget();
-    renderFill();
-    syncDots();
-    Promise.resolve(typeof document.fonts?.ready === "object" ? document.fonts.ready : null).then(() => {
-      if (!alive) return;
-      measure();
-      state.fillDisplay = readTarget();
-      renderFill();
-      syncDots();
-      requestTick();
-    });
     if (typeof ResizeObserver !== "undefined") {
-      const ro = new ResizeObserver(onResize);
-      ro.observe(timeline);
-      state.ro = ro;
+      state.ro = new ResizeObserver(onResize);
+      state.ro.observe(timeline);
     } else {
       window.addEventListener("resize", onResize);
     }
-    window.addEventListener("scroll", requestTick, { passive: true });
-    document.addEventListener("visibilitychange", onVisibility);
+    const onFonts = () => { measure(); scheduleScrollFill(); };
+    if (document.fonts?.ready && typeof document.fonts.ready.then === "function") {
+      document.fonts.ready.then(onFonts).catch(() => {});
+    }
 
     return () => {
-      alive = false;
-      stop();
+      unregister();
       window.clearTimeout(state.resizeTimer);
-      dots.forEach((dot) => { dot?.classList.remove("is-lit"); });
-      if (state.ro) state.ro.disconnect();
-      else window.removeEventListener("resize", onResize);
-      window.removeEventListener("scroll", requestTick);
-      document.removeEventListener("visibilitychange", onVisibility);
+      state.ro?.disconnect();
+      if (typeof ResizeObserver === "undefined") window.removeEventListener("resize", onResize);
+      dots.forEach((dot) => dot?.classList.remove("is-lit"));
     };
-  }, [reduceMotion]);
+  }, [swordScale]);
+
+  const geom = buildSword(swordScale, swordHeight);
+  const railW = geom.W;
+  const dotLeft = geom.cx - 7;
 
   return (
     <div className="relative mt-8" ref={timelineRef}>
-      <div className="relative pl-8 sm:pl-10">
-        <div className="absolute bottom-1 left-[7px] top-1 w-px bg-subtle/70" aria-hidden="true">
-          {!reduceMotion ? <div ref={fillRef} className="timeline-fill h-full w-full origin-top bg-primary" aria-hidden="true" /> : null}
+      <div className="relative" style={{ paddingLeft: railW + 18 }}>
+        <div className="absolute left-0 top-0 overflow-visible" style={{ width: railW, height: swordHeight }} aria-hidden="true">
+          <SwordProgress
+            progress={reduceMotion ? 1 : progress}
+            height={swordHeight}
+            scale={swordScale}
+            glowRadius={140}
+            glowMaxOpacity={0.55}
+            glowOffsetX={-Math.round(10 * swordScale)}
+            glowOffsetY={0}
+            debugName="education"
+          />
         </div>
-        <ol className="space-y-8 sm:space-y-10">
+        <ol className="relative z-[3] space-y-8 sm:space-y-10">
           {education.map((item, index) => {
             const isCurrent = Boolean(item.current);
             let bodyIndex = 0;
@@ -1112,11 +1111,13 @@ function EducationTimeline() {
                 y={28}
                 enterRatio={0.25}
                 instantOnJump
-                className="timeline-item relative pl-6 sm:pl-8"
+                className="timeline-item relative"
+                style={{ paddingLeft: 18 }}
               >
                 <span
                   ref={(el) => { dotRefs.current[index] = el; }}
-                  className={`timeline-dot absolute -left-[1.45rem] top-1.5 inline-flex h-3.5 w-3.5 rounded-full border border-subtle bg-background ${isCurrent ? "is-current" : ""}`}
+                  className={`timeline-dot absolute top-1.5 inline-flex h-3.5 w-3.5 rounded-full border border-subtle bg-background ${isCurrent ? "is-current" : ""}`}
+                  style={{ left: -( (railW + 18) - dotLeft ) }}
                   aria-hidden="true"
                 >
                   <span className="m-auto h-1.5 w-1.5 rounded-full bg-subtle" />
@@ -1142,6 +1143,85 @@ function EducationTimeline() {
         </ol>
       </div>
     </div>
+  );
+}
+
+function AboutClosing() {
+  const wrapRef = useRef(null);
+  const [height, setHeight] = useState(180);
+  const [progress, setProgress] = useState(1);
+  const reduceMotion = usePrefersReducedMotion();
+
+  useEffect(() => {
+    const el = wrapRef.current;
+    if (!el) return;
+    const measure = () => {
+      const h = Math.max(120, Math.ceil(el.getBoundingClientRect().height));
+      setHeight((prev) => (Math.abs(prev - h) > 0.5 ? h : prev));
+      return h;
+    };
+    const compute = (vh) => {
+      const rect = el.getBoundingClientRect();
+      const h = Math.max(120, rect.height);
+      const start = vh * 0.85;
+      const end = vh * 0.55 - h;
+      const range = start - end;
+      const t = range === 0 ? 1 : (start - rect.top) / range;
+      return Math.max(0, Math.min(1, t));
+    };
+    measure();
+    const item = {
+      update: (vh) => {
+        measure();
+        const next = compute(vh);
+        setProgress((prev) => (Math.abs(prev - next) < 0.001 ? prev : next));
+        return false;
+      },
+    };
+    const unregister = registerScrollFill(item);
+    scheduleScrollFill();
+    let ro;
+    const onResize = () => { measure(); scheduleScrollFill(); };
+    if (typeof ResizeObserver !== "undefined") {
+      ro = new ResizeObserver(onResize);
+      ro.observe(el);
+    } else {
+      window.addEventListener("resize", onResize);
+    }
+    return () => {
+      unregister();
+      ro?.disconnect();
+      if (typeof ResizeObserver === "undefined") window.removeEventListener("resize", onResize);
+    };
+  }, []);
+
+  const scale = 0.55;
+  const geom = buildSword(scale, height);
+
+  return (
+    <Reveal delay={440}>
+      <div className="mt-8 flex items-stretch gap-4 sm:gap-5">
+        <div className="relative shrink-0 overflow-visible" style={{ width: geom.W, minHeight: height }} aria-hidden="true">
+          <div className="absolute left-0 top-0">
+            <SwordProgress
+              progress={reduceMotion ? 1 : progress}
+              height={height}
+              scale={scale}
+              glowRadius={70}
+              glowMaxOpacity={0.45}
+              glowOffsetX={-6}
+              glowOffsetY={0}
+              debugName="about"
+              showSun
+            />
+          </div>
+        </div>
+        <div ref={wrapRef} className="relative z-[3] min-w-0 flex-1 py-1">
+          <p className="text-base leading-8 text-text-primary">{aboutContent.closing}</p>
+          <p className="mt-4 font-display text-2xl font-semibold tracking-tight text-primary sm:text-3xl">&ldquo;{aboutContent.quote}&rdquo;</p>
+        </div>
+      </div>
+    </Reveal>
   );
 }
 
@@ -1875,7 +1955,7 @@ export default function Home() {
           </div>
         </section>
 
-        <section id="about" aria-labelledby="about-heading" className="border-t border-subtle/60 px-6 py-16 sm:py-20">
+        <section id="about" aria-labelledby="about-heading" className="overflow-x-clip border-t border-subtle/60 px-6 py-16 sm:py-20">
           <div className="mx-auto max-w-6xl">
             <Reveal>
               <div className="max-w-6xl">
@@ -1893,18 +1973,13 @@ export default function Home() {
                     <p className={`${index === 0 ? "" : "mt-5"} text-base leading-8 text-text-secondary sm:text-lg`}>{paragraph}</p>
                   </Reveal>
                 ))}
-                <Reveal delay={440}>
-                  <div className="mt-8 border-l border-primary/60 pl-5">
-                    <p className="text-base leading-8 text-text-primary">{aboutContent.closing}</p>
-                    <p className="mt-4 font-display text-2xl font-semibold tracking-tight text-primary sm:text-3xl">&ldquo;{aboutContent.quote}&rdquo;</p>
-                  </div>
-                </Reveal>
+                <AboutClosing />
               </div>
             </div>
           </div>
         </section>
 
-        <section id="education" aria-labelledby="education-heading" className="border-t border-subtle/60 px-6 py-16 sm:py-20">
+        <section id="education" aria-labelledby="education-heading" className="overflow-x-clip border-t border-subtle/60 px-6 py-16 sm:py-20">
           <div className="mx-auto max-w-6xl">
             <Reveal>
               <div className="max-w-6xl">

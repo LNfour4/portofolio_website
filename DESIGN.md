@@ -3,7 +3,7 @@
 ## Muhammad Abid Atharmaja — Personal Portfolio
 
 **Document:** DESIGN.md
-**Version:** 1.5
+**Version:** 1.6
 **Status:** Design Specification
 **Product:** Personal Portfolio Website
 **Owner:** Muhammad Abid Atharmaja
@@ -865,10 +865,12 @@ When a visual choice conflicts with usability, accessibility, or performance, pr
 - Penanda nama section (nomor + nama, Barlow Condensed, oranye) diizinkan untuk kejelasan navigasi visual; label kecil redup di atas judul tetap dilarang.
 - 2026-12-20: Cincin cahaya lembut (opacity maksimal 0.35, hanya `transform` dan `opacity`) pada titik timeline Pendidikan yang tersentuh isi garis oranye. Tidak boleh dipakai di komponen lain.
 - 2026-12-21: Garis tepi oranye bercahaya (opacity maksimal 0.35, hanya saat hover, hanya `opacity` dan `transform`) pada kartu Tech Stack. Tidak boleh dipakai di komponen lain, dan tidak boleh ada glow permanen.
+- 2026-12-21: Ilustrasi pedang (`SwordProgress`) menggantikan garis vertikal dekoratif di timeline Pendidikan dan kutipan Tentang Saya sebagai indikator progres scroll. Hanya dua tempat itu.
+- 2026-12-21: Cahaya "matahari" saat pedang terisi penuh: radial-gradient dengan opasitas maksimal 0.55, hanya `transform`/`opacity`, napas lembut hanya saat terlihat di layar. Tidak boleh dipakai di komponen lain.
 
 ---
 
 **END OF DESIGN SPECIFICATION**
 
 Project: Muhammad Abid Atharmaja Personal Portfolio
-Document Version: 1.5
+Document Version: 1.6

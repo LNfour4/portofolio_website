@@ -1,4 +1,4 @@
-@import "tailwindcss";
+﻿@import "tailwindcss";
 
 :root {
   --color-primary: #ff8000;
@@ -221,10 +221,6 @@ body {
 
 .reveal-ready.is-leaving.timeline-item {
   opacity: 0.55;
-}
-
-.timeline-fill {
-  transform: scaleY(0);
 }
 
 .reveal-ready.timeline-item .timeline-period {
@@ -483,3 +479,59 @@ body {
     transform: none !important;
   }
 }
+
+/* Sword progress */
+.sword-progress {
+  position: relative;
+  overflow: visible;
+  pointer-events: none;
+}
+.sword-svg {
+  position: relative;
+  z-index: 2;
+  display: block;
+  overflow: visible;
+}
+.sword-sun-wrap {
+  position: absolute;
+  z-index: 1;
+  pointer-events: none;
+}
+.sword-sun {
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  background: radial-gradient(closest-side, rgba(255,150,40,0.50) 0%, rgba(255,128,0,0.22) 40%, rgba(255,128,0,0) 100%);
+  -webkit-mask-image: radial-gradient(closest-side, #000 0%, #000 65%, transparent 100%);
+  mask-image: radial-gradient(closest-side, #000 0%, #000 65%, transparent 100%);
+  opacity: 0;
+  transform: scale(0.6);
+  transition: opacity 700ms ease, transform 700ms ease;
+  will-change: opacity, transform;
+}
+.sword-sun-pulse {
+  position: absolute;
+  inset: 18%;
+  border-radius: 9999px;
+  border: 1px solid rgba(255, 150, 40, 0.55);
+  opacity: 0;
+  transform: scale(0.5);
+  pointer-events: none;
+}
+.sword-sun-pulse-run {
+  animation: sword-sun-pulse 1200ms ease-out 1;
+}
+@keyframes sword-sun-pulse {
+  0% { opacity: 0.5; transform: scale(0.5); }
+  100% { opacity: 0; transform: scale(2.2); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sword-sun,
+  .sword-sun-pulse,
+  .sword-sun-pulse-run {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
