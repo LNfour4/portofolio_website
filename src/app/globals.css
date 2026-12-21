@@ -1,4 +1,4 @@
-﻿@import "tailwindcss";
+@import "tailwindcss";
 
 :root {
   --color-primary: #ff8000;
@@ -174,7 +174,7 @@ body {
 
 .reveal-ready {
   opacity: 0;
-  transform: translateY(var(--reveal-y, 48px)) scale(0.96);
+  transform: translate(var(--reveal-x, 0px), var(--reveal-y, 48px)) scale(0.96);
   transition-property: opacity, transform;
   transition-duration: 760ms;
   transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
@@ -183,7 +183,7 @@ body {
 
 .reveal-ready.is-visible {
   opacity: 1;
-  transform: translateY(0) scale(1);
+  transform: translate(0, 0) scale(1);
 }
 
 .reveal-ready.is-leaving {
@@ -371,18 +371,48 @@ body {
   }
 }
 
-.cert-card {
-  background: rgba(23, 23, 23, 0.45);
-  border: 1px solid rgba(243, 240, 234, 0.12);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
-  border-radius: 10px;
-  transform-style: preserve-3d;
+.cert-track {
+  -webkit-overflow-scrolling: touch;
 }
 
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .cert-card {
-    background: #171717;
-  }
+.cert-stack::before,
+.cert-stack::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 1px solid var(--color-subtle);
+  background: var(--color-surface);
+  pointer-events: none;
+  opacity: 0;
+  transition: transform 220ms ease, opacity 220ms ease;
+}
+
+.cert-stack::before {
+  transform: translate(0, 0);
+}
+
+.cert-stack::after {
+  transform: translate(0, 0);
+}
+
+.cert-stack.is-group::before {
+  opacity: 0.55;
+  transform: translate(5px, 5px);
+}
+
+.cert-stack.is-group::after {
+  opacity: 0.3;
+  transform: translate(10px, 10px);
+}
+
+.cert-stack.is-group:hover::before,
+.cert-stack.is-group:focus-within::before {
+  transform: translate(7px, 7px);
+}
+
+.cert-stack.is-group:hover::after,
+.cert-stack.is-group:focus-within::after {
+  transform: translate(14px, 14px);
 }
 
 @media (min-width: 768px) {

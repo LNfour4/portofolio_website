@@ -329,7 +329,7 @@ function TypedHeading({ as: Tag = "h2", text, className = "", id }) {
   );
 }
 
-function Reveal({ as: Tag = "div", className = "", children, delay = 0, y = 48, enterRatio = 0.2, instantOnJump = false }) {
+function Reveal({ as: Tag = "div", className = "", children, delay = 0, y = 48, x = 0, enterRatio = 0.2, instantOnJump = false }) {
   const ref = useRef(null);
   useEffect(() => {
     const el = ref.current;
@@ -342,9 +342,11 @@ function Reveal({ as: Tag = "div", className = "", children, delay = 0, y = 48, 
     const show = (fromDir, instant = false) => {
       const d = fromDir || _scrollDir;
       const enterY = d === "up" ? -Math.abs(y) : Math.abs(y);
+      const enterX = d === "up" ? -Math.abs(x) : Math.abs(x);
       if (raf) window.cancelAnimationFrame(raf);
       raf = 0;
       el.style.setProperty("--reveal-y", `${instant ? 0 : enterY}px`);
+      el.style.setProperty("--reveal-x", `${instant ? 0 : enterX}px`);
       el.style.transitionDelay = instant ? "0ms" : `${delay}ms`;
       el.classList.add("reveal-ready");
       el.classList.remove("is-leaving");
@@ -367,6 +369,7 @@ function Reveal({ as: Tag = "div", className = "", children, delay = 0, y = 48, 
       const d = leaveDir || _scrollDir;
       const exitY = d === "down" ? -28 : 28;
       el.style.setProperty("--reveal-y", `${exitY}px`);
+      el.style.setProperty("--reveal-x", "0px");
       el.style.transitionDelay = "0ms";
       el.classList.remove("reveal-instant");
       el.classList.remove("is-visible");
@@ -382,6 +385,7 @@ function Reveal({ as: Tag = "div", className = "", children, delay = 0, y = 48, 
             const inView = rect.top < vh * 0.98 && rect.bottom > vh * 0.02;
             if (!inView) {
               el.style.setProperty("--reveal-y", `${Math.abs(y)}px`);
+              el.style.setProperty("--reveal-x", `${Math.abs(x)}px`);
               el.style.transitionDelay = `${delay}ms`;
               el.classList.add("reveal-ready");
             } else {
@@ -417,7 +421,7 @@ function Reveal({ as: Tag = "div", className = "", children, delay = 0, y = 48, 
       el.style.transitionDelay = "";
       el.classList.remove("reveal-instant");
     };
-  }, [delay, y, enterRatio, instantOnJump]);
+  }, [delay, y, x, enterRatio, instantOnJump]);
 
   return <Tag ref={ref} className={`reveal ${className}`.trim()}>{children}</Tag>;
 }
@@ -1133,6 +1137,483 @@ function EducationTimeline() {
   );
 }
 
+function hasCertificateImages(cert) {
+  return Array.isArray(cert?.images) && cert.images.some((img) => img && typeof img.src === "string" && img.src.trim());
+}
+
+function CertificateLightbox({ cert, certIndex, total, onClose, triggerRef }) {
+  const closeRef = useRef(null);
+  const dialogRef = useRef(null);
+  const closeTimerRef = useRef(0);
+  const [visible, setVisible] = useState(false);
+  const [imageIndex, setImageIndex] = useState(0);
+  const images = Array.isArray(cert?.images)
+    ? cert.images.filter((img) => img && typeof img.src === "string" && img.src.trim())
+    : [];
+  const count = images.length;
+  const current = images[imageIndex] || images[0];
+  const meta = [cert?.title, cert?.issuer, cert?.year]
+    .map((value) => (typeof value === "string" ? value.trim() : ""))
+    .filter(Boolean);
+
+  const requestClose = useCallback(() => {
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduceMotion) {
+      onClose();
+      return;
+    }
+    setVisible(false);
+    window.clearTimeout(closeTimerRef.current);
+    closeTimerRef.current = window.setTimeout(() => onClose(), 160);
+  }, [onClose]);
+
+  useEffect(() => {
+    const frame = window.requestAnimationFrame(() => setVisible(true));
+    return () => window.cancelAnimationFrame(frame);
+  }, []);
+
+  useEffect(() => {
+    closeRef.current?.focus();
+    const previousOverflow = document.body.style.overflow;
+    const previousPadding = document.body.style.paddingRight;
+    const scrollBar = window.innerWidth - document.documentElement.clientWidth;
+    document.body.style.overflow = "hidden";
+    if (scrollBar > 0) document.body.style.paddingRight = `${scrollBar}px`;
+
+    const triggerNode = triggerRef?.current || null;
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        requestClose();
+        return;
+      }
+      if (event.key === "ArrowRight" && count > 1) {
+        event.preventDefault();
+        setImageIndex((index) => Math.min(count - 1, index + 1));
+        return;
+      }
+      if (event.key === "ArrowLeft" && count > 1) {
+        event.preventDefault();
+        setImageIndex((index) => Math.max(0, index - 1));
+        return;
+      }
+      if (event.key !== "Tab" || !dialogRef.current) return;
+
+      const focusable = dialogRef.current.querySelectorAll('button:not([disabled]), [href], input, select, textarea, [tabindex]:not([tabindex="-1"])');
+      if (focusable.length === 0) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      window.clearTimeout(closeTimerRef.current);
+      document.body.style.overflow = previousOverflow;
+      document.body.style.paddingRight = previousPadding;
+      window.removeEventListener("keydown", handleKeyDown);
+      if (triggerNode) triggerNode.focus();
+    };
+  }, [count, requestClose, triggerRef]);
+
+  if (!cert || !current) return null;
+
+  return (
+    <div
+      className={`fixed inset-0 z-[80] flex items-center justify-center bg-background/85 p-4 transition-opacity duration-200 motion-reduce:transition-none sm:p-6 ${visible ? "opacity-100" : "opacity-0"}`}
+      role="dialog"
+      aria-modal="true"
+      aria-label={`Pratinjau sertifikat ${certIndex + 1} dari ${total}`}
+      onMouseDown={(event) => { if (event.target === event.currentTarget) requestClose(); }}
+    >
+      <div
+        ref={dialogRef}
+        className={`relative w-full max-w-6xl transition-[opacity,transform] duration-[220ms] motion-reduce:transition-none motion-reduce:transform-none ${visible ? "translate-y-0 opacity-100" : "translate-y-3 opacity-0"}`}
+      >
+        <div className="flex justify-end border border-b-0 border-subtle bg-surface/95 px-3 py-2">
+          <button
+            ref={closeRef}
+            type="button"
+            aria-label="Tutup pratinjau sertifikat"
+            onClick={requestClose}
+            className="inline-flex h-11 w-11 shrink-0 items-center justify-center border border-subtle text-text-secondary transition-[transform,border-color,color] duration-200 hover:border-primary/60 hover:text-primary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary active:scale-[0.96]"
+          >
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false">
+              <path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="square" />
+            </svg>
+          </button>
+        </div>
+        <div className="relative border border-subtle bg-[#111111]">
+          <div className="relative mx-auto flex min-h-[50vh] max-h-[78vh] w-full items-center justify-center p-3 sm:p-5">
+            <div className="relative h-[min(78vh,72vw)] max-h-[78vh] w-full max-w-[92vw]">
+              <Image
+                src={current.src}
+                alt={current.alt || cert.title || `Sertifikat ${certIndex + 1}`}
+                fill
+                className="object-contain"
+                sizes="92vw"
+                draggable={false}
+              />
+            </div>
+          </div>
+          {count > 1 ? (
+            <>
+              <button
+                type="button"
+                aria-label="Gambar sertifikat sebelumnya"
+                onClick={() => setImageIndex((index) => Math.max(0, index - 1))}
+                disabled={imageIndex === 0}
+                className="cert-lightbox-nav group absolute left-3 top-1/2 inline-flex h-12 w-12 -translate-y-1/2 items-center justify-center border border-subtle bg-surface/95 text-text-primary transition-[transform,border-color,color,opacity] duration-200 hover:border-primary/60 hover:text-primary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary active:scale-[0.96] disabled:opacity-35 sm:left-4"
+              >
+                <svg viewBox="0 0 48 24" width="28" height="14" aria-hidden="true" focusable="false" className="transition-transform duration-150 group-active:-translate-x-0.5" style={{ transform: "rotate(90deg)" }}>
+                  <polyline points="3,4 24,19 45,4" fill="none" stroke="currentColor" strokeWidth="5" strokeLinecap="butt" strokeLinejoin="miter" />
+                </svg>
+              </button>
+              <button
+                type="button"
+                aria-label="Gambar sertifikat berikutnya"
+                onClick={() => setImageIndex((index) => Math.min(count - 1, index + 1))}
+                disabled={imageIndex === count - 1}
+                className="cert-lightbox-nav group absolute right-3 top-1/2 inline-flex h-12 w-12 -translate-y-1/2 items-center justify-center border border-subtle bg-surface/95 text-text-primary transition-[transform,border-color,color,opacity] duration-200 hover:border-primary/60 hover:text-primary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary active:scale-[0.96] disabled:opacity-35 sm:right-4"
+              >
+                <svg viewBox="0 0 48 24" width="28" height="14" aria-hidden="true" focusable="false" className="transition-transform duration-150 group-active:translate-x-0.5" style={{ transform: "rotate(-90deg)" }}>
+                  <polyline points="3,4 24,19 45,4" fill="none" stroke="currentColor" strokeWidth="5" strokeLinecap="butt" strokeLinejoin="miter" />
+                </svg>
+              </button>
+              <p className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 border border-subtle/70 bg-background/80 px-3 py-1 text-[12px] tracking-[0.06em] text-text-secondary">
+                {imageIndex + 1} / {count}
+              </p>
+            </>
+          ) : null}
+        </div>
+        {meta.length > 0 ? (
+          <p className="border-x border-b border-subtle bg-surface/95 px-4 py-3 text-[12px] leading-6 tracking-[0.03em] text-text-muted sm:px-5">
+            {meta.join(" · ")}
+          </p>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+function CertificateCarousel() {
+  const trackRef = useRef(null);
+  const cardRefs = useRef([]);
+  const dragRef = useRef({ active: false, pointerId: null, startX: 0, startY: 0, startScroll: 0, captured: false, suppressClick: false });
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [canPrev, setCanPrev] = useState(false);
+  const [canNext, setCanNext] = useState(true);
+  const [isDragging, setIsDragging] = useState(false);
+  const [lightbox, setLightbox] = useState(null);
+  const lightboxTriggerRef = useRef(null);
+  const reduceMotion = usePrefersReducedMotion();
+  const total = certificates.length;
+
+  const closeLightbox = useCallback(() => setLightbox(null), []);
+
+  const getStep = useCallback(() => {
+    const track = trackRef.current;
+    const first = cardRefs.current[0];
+    const second = cardRefs.current[1];
+    if (!track || !first) return track ? track.clientWidth * 0.8 : 320;
+    if (second) return Math.max(1, second.offsetLeft - first.offsetLeft);
+    return Math.max(1, first.getBoundingClientRect().width);
+  }, []);
+
+  const updateState = useCallback(() => {
+    const track = trackRef.current;
+    if (!track) return;
+    const max = Math.max(0, track.scrollWidth - track.clientWidth);
+    const left = track.scrollLeft;
+    setCanPrev(left > 8);
+    setCanNext(left < max - 8);
+
+    const cards = cardRefs.current.filter(Boolean);
+    if (cards.length === 0) return;
+    const trackLeft = track.getBoundingClientRect().left;
+    let nearest = 0;
+    let nearestDist = Infinity;
+    cards.forEach((card, index) => {
+      const dist = Math.abs(card.getBoundingClientRect().left - trackLeft);
+      if (dist < nearestDist) {
+        nearestDist = dist;
+        nearest = index;
+      }
+    });
+    setActiveIndex(nearest);
+  }, []);
+
+  useEffect(() => {
+    updateState();
+    const track = trackRef.current;
+    if (!track) return;
+    let raf = 0;
+    const onScroll = () => {
+      if (raf) return;
+      raf = window.requestAnimationFrame(() => {
+        raf = 0;
+        updateState();
+      });
+    };
+    track.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll);
+    return () => {
+      if (raf) window.cancelAnimationFrame(raf);
+      track.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onScroll);
+    };
+  }, [updateState]);
+
+  const scrollToIndex = useCallback((index) => {
+    const track = trackRef.current;
+    const card = cardRefs.current[index];
+    if (!track || !card) return;
+    const max = Math.max(0, track.scrollWidth - track.clientWidth);
+    const left = Math.min(max, Math.max(0, card.offsetLeft - track.offsetLeft));
+    track.scrollTo({ left, behavior: reduceMotion ? "auto" : "smooth" });
+  }, [reduceMotion]);
+
+  const goPrev = useCallback(() => {
+    const track = trackRef.current;
+    if (!track) return;
+    track.scrollTo({
+      left: Math.max(0, track.scrollLeft - getStep()),
+      behavior: reduceMotion ? "auto" : "smooth",
+    });
+  }, [getStep, reduceMotion]);
+
+  const goNext = useCallback(() => {
+    const track = trackRef.current;
+    if (!track) return;
+    const max = Math.max(0, track.scrollWidth - track.clientWidth);
+    track.scrollTo({
+      left: Math.min(max, track.scrollLeft + getStep()),
+      behavior: reduceMotion ? "auto" : "smooth",
+    });
+  }, [getStep, reduceMotion]);
+
+  const onPointerDown = (event) => {
+    if (event.pointerType === "mouse" && event.button !== 0) return;
+    if (event.target.closest('button[data-cert-nav], button[data-cert-dot], a')) return;
+    const track = trackRef.current;
+    if (!track) return;
+    dragRef.current = {
+      active: true,
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      startScroll: track.scrollLeft,
+      captured: false,
+      suppressClick: false,
+    };
+    setIsDragging(false);
+  };
+
+  const onPointerMove = (event) => {
+    const drag = dragRef.current;
+    const track = trackRef.current;
+    if (!drag.active || !track || drag.pointerId !== event.pointerId) return;
+    const dx = event.clientX - drag.startX;
+    const dy = event.clientY - drag.startY;
+    if (!drag.captured) {
+      if (Math.abs(dx) < 6) return;
+      if (Math.abs(dx) <= Math.abs(dy)) return;
+      drag.captured = true;
+      setIsDragging(true);
+      try { track.setPointerCapture(event.pointerId); } catch {}
+    }
+    track.scrollLeft = drag.startScroll - dx;
+  };
+
+  const endDrag = (event) => {
+    const drag = dragRef.current;
+    const track = trackRef.current;
+    if (!drag.active || drag.pointerId !== event.pointerId) return;
+    if (drag.captured && track) {
+      try { track.releasePointerCapture(event.pointerId); } catch {}
+      const cards = cardRefs.current.filter(Boolean);
+      if (cards.length > 0) {
+        const trackLeft = track.getBoundingClientRect().left;
+        let nearest = 0;
+        let nearestDist = Infinity;
+        cards.forEach((card, index) => {
+          const dist = Math.abs(card.getBoundingClientRect().left - trackLeft);
+          if (dist < nearestDist) {
+            nearestDist = dist;
+            nearest = index;
+          }
+        });
+        const max = Math.max(0, track.scrollWidth - track.clientWidth);
+        const left = Math.min(max, Math.max(0, cards[nearest].offsetLeft - track.offsetLeft));
+        track.scrollTo({ left, behavior: reduceMotion ? "auto" : "smooth" });
+      }
+      drag.suppressClick = true;
+      window.setTimeout(() => { dragRef.current.suppressClick = false; }, 0);
+    }
+    dragRef.current.active = false;
+    dragRef.current.captured = false;
+    dragRef.current.pointerId = null;
+    setIsDragging(false);
+  };
+
+  const onTrackClickCapture = (event) => {
+    if (!dragRef.current.suppressClick) return;
+    event.preventDefault();
+    event.stopPropagation();
+    dragRef.current.suppressClick = false;
+  };
+
+  const onTrackKeyDown = (event) => {
+    if (event.key === "ArrowRight") {
+      event.preventDefault();
+      goNext();
+    } else if (event.key === "ArrowLeft") {
+      event.preventDefault();
+      goPrev();
+    } else if (event.key === "Home") {
+      event.preventDefault();
+      scrollToIndex(0);
+    } else if (event.key === "End") {
+      event.preventDefault();
+      scrollToIndex(total - 1);
+    }
+  };
+
+  const openLightbox = (cert, index, triggerNode) => {
+    if (!hasCertificateImages(cert)) return;
+    lightboxTriggerRef.current = triggerNode;
+    setLightbox({ cert, index });
+  };
+
+  return (
+    <div className="mt-10" data-cert-carousel>
+      <div className="relative select-none">
+        <button
+          type="button"
+          data-cert-nav
+          aria-label="Sertifikat sebelumnya"
+          onClick={goPrev}
+          disabled={!canPrev}
+          className="cert-nav group absolute left-0 top-1/2 z-20 inline-flex h-12 w-12 -translate-y-1/2 items-center justify-center border border-subtle bg-surface/95 text-text-primary transition-[transform,border-color,color,opacity] duration-200 hover:border-primary/60 hover:text-primary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary active:scale-[0.96] disabled:opacity-35 sm:-left-2 lg:-left-5"
+        >
+          <svg viewBox="0 0 48 24" width="28" height="14" aria-hidden="true" focusable="false" className="transition-transform duration-150 group-active:-translate-x-0.5" style={{ transform: "rotate(90deg)" }}>
+            <polyline points="3,4 24,19 45,4" fill="none" stroke="currentColor" strokeWidth="5" strokeLinecap="butt" strokeLinejoin="miter" />
+          </svg>
+        </button>
+
+        <div className="overflow-hidden px-8 sm:px-10 lg:px-12">
+          <div
+            ref={trackRef}
+            role="region"
+            aria-roledescription="carousel"
+            aria-label="Sertifikat"
+            tabIndex={0}
+            onKeyDown={onTrackKeyDown}
+            onPointerDown={onPointerDown}
+            onPointerMove={onPointerMove}
+            onPointerUp={endDrag}
+            onPointerCancel={endDrag}
+            onClickCapture={onTrackClickCapture}
+            className={`cert-track flex gap-4 overflow-x-auto pb-3 pt-1 outline-none scroll-smooth snap-x snap-mandatory [scrollbar-width:none] [&::-webkit-scrollbar]:hidden focus-visible:ring-1 focus-visible:ring-primary ${isDragging ? "cursor-grabbing snap-none !scroll-auto" : "cursor-grab"}`}
+            style={{ touchAction: "pan-y" }}
+          >
+            {certificates.map((cert, index) => {
+              const images = Array.isArray(cert?.images)
+                ? cert.images.filter((img) => img && typeof img.src === "string" && img.src.trim())
+                : [];
+              const hasImages = images.length > 0;
+              const isGroup = images.length > 1;
+              const label = hasImages
+                ? `Sertifikat ${index + 1} dari ${total}${isGroup ? `, ${images.length} gambar` : ""}`
+                : `Slot sertifikat ${index + 1} dari ${total}, belum ada gambar`;
+
+              return (
+                <div
+                  key={cert?.id || index}
+                  ref={(node) => { cardRefs.current[index] = node; }}
+                  role="group"
+                  aria-roledescription="slide"
+                  aria-label={label}
+                  className="cert-slide w-[88%] shrink-0 snap-start pr-3 sm:w-[72%] lg:w-[calc(46%-0.5rem)]"
+                >
+                  <Reveal y={0} x={40} delay={Math.min(index, 2) * 90} enterRatio={0.15} className="block">
+                    <div className={`cert-stack relative ${isGroup ? "is-group" : ""}`}>
+                      {hasImages ? (
+                        <button
+                          type="button"
+                          onClick={(event) => openLightbox(cert, index, event.currentTarget)}
+                          aria-label={`Buka gambar sertifikat ${index + 1}${isGroup ? ` (${images.length} gambar)` : ""}`}
+                          className="cert-frame group relative z-[1] block aspect-[297/210] w-full overflow-hidden border border-subtle bg-surface text-left transition-[transform,border-color] duration-200 hover:-translate-y-1 hover:border-primary/60 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary active:scale-[0.985]"
+                        >
+                          <Image
+                            src={images[0].src}
+                            alt={images[0].alt || `Sertifikat ${index + 1}`}
+                            fill
+                            className="object-contain"
+                            sizes="(min-width: 1024px) 45vw, 85vw"
+                            draggable={false}
+                          />
+                        </button>
+                      ) : (
+                        <div className="cert-frame relative z-[1] aspect-[297/210] w-full overflow-hidden border border-subtle bg-surface">
+                          <div className="absolute inset-0 bg-[repeating-linear-gradient(135deg,rgba(243,240,234,0.025)_0px,rgba(243,240,234,0.025)_1px,transparent_1px,transparent_10px)]" aria-hidden="true" />
+                        </div>
+                      )}
+                    </div>
+                  </Reveal>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        <button
+          type="button"
+          data-cert-nav
+          aria-label="Sertifikat berikutnya"
+          onClick={goNext}
+          disabled={!canNext}
+          className="cert-nav group absolute right-0 top-1/2 z-20 inline-flex h-12 w-12 -translate-y-1/2 items-center justify-center border border-subtle bg-surface/95 text-text-primary transition-[transform,border-color,color,opacity] duration-200 hover:border-primary/60 hover:text-primary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary active:scale-[0.96] disabled:opacity-35 sm:-right-2 lg:-right-5"
+        >
+          <svg viewBox="0 0 48 24" width="28" height="14" aria-hidden="true" focusable="false" className="transition-transform duration-150 group-active:translate-x-0.5" style={{ transform: "rotate(-90deg)" }}>
+            <polyline points="3,4 24,19 45,4" fill="none" stroke="currentColor" strokeWidth="5" strokeLinecap="butt" strokeLinejoin="miter" />
+          </svg>
+        </button>
+      </div>
+
+      <div className="mt-5 flex items-center justify-center gap-2" role="group" aria-label="Posisi sertifikat">
+        {certificates.map((cert, index) => (
+          <button
+            key={cert?.id || index}
+            type="button"
+            data-cert-dot
+            aria-label={`Ke sertifikat ${index + 1} dari ${total}`}
+            aria-current={index === activeIndex ? "true" : undefined}
+            onClick={() => scrollToIndex(index)}
+            className={`h-2.5 rounded-full border transition-[width,background-color,border-color,transform] duration-200 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary ${index === activeIndex ? "w-7 border-primary bg-primary" : "w-2.5 border-subtle bg-surface"}`}
+          />
+        ))}
+      </div>
+
+      {lightbox ? (
+        <CertificateLightbox
+          cert={lightbox.cert}
+          certIndex={lightbox.index}
+          total={total}
+          triggerRef={lightboxTriggerRef}
+          onClose={closeLightbox}
+        />
+      ) : null}
+    </div>
+  );
+}
+
 function DreamUniversitySection() {
   const [imageBroken, setImageBroken] = useState(false);
   const panelRef = useRef(null);
@@ -1486,36 +1967,13 @@ export default function Home() {
             <Reveal>
               <div className="max-w-6xl">
                 <p className="section-marker"><span className="section-marker-index">05</span><span className="section-marker-label">Sertifikat</span></p>
-                <TypedHeading as="h2" text="Bukti belajar dan pencapaian." className="mt-4 font-display text-4xl font-semibold tracking-tight text-text-primary sm:text-5xl" />
+                <TypedHeading as="h2" id="sertifikat-heading" text="Bukti belajar dan pencapaian." className="mt-4 font-display text-4xl font-semibold tracking-tight text-text-primary sm:text-5xl" />
                 <p className="section-lead mt-5 text-base leading-7 text-text-secondary sm:text-lg">Sertifikat yang relevan dengan proses belajar dan pengembangan&nbsp;saya.</p>
               </div>
             </Reveal>
-            <div className="mt-10 grid gap-5 md:grid-cols-2 xl:grid-cols-3">
-              {certificates.map((cert, index) => (
-                <Reveal key={cert.id || index} delay={index * 70}>
-                  <article className="cert-card flex h-full flex-col overflow-hidden">
-                    <div className="relative aspect-[4/3] border-b border-subtle/60 bg-background">
-                      {cert.image ? (
-                        <Image src={cert.image} alt={cert.title || "Sertifikat"} fill className="object-cover" sizes="(min-width: 1280px) 28vw, (min-width: 768px) 45vw, 100vw" />
-                      ) : (
-                        <div className="absolute inset-0 flex items-end bg-[linear-gradient(160deg,#1a1a1a_0%,#111111_60%,#181512_100%)] p-5">
-                          <p className="text-[12px] tracking-[0.04em] text-text-muted">Gambar sertifikat menyusul</p>
-                        </div>
-                      )}
-                    </div>
-                    <div className="flex flex-1 flex-col p-5">
-                      <p className="text-[12px] tracking-[0.04em] text-text-muted">{cert.issuer || "Penerbit"}</p>
-                      <h3 className="mt-3 font-display text-2xl font-semibold tracking-tight text-text-primary">{cert.title || "Judul sertifikat"}</h3>
-                      <p className="mt-3 text-sm leading-6 text-text-secondary">{cert.year || "Tahun"}</p>
-                      {cert.isPlaceholder ? <p className="mt-4 text-[12px] tracking-[0.02em] text-text-muted">Placeholder — ganti lewat data/admin panel nanti.</p> : null}
-                    </div>
-                  </article>
-                </Reveal>
-              ))}
-            </div>
+            <CertificateCarousel />
           </div>
         </section>
-
         <DreamUniversitySection />
 
         <section id="contact" aria-labelledby="contact-heading" className="border-t border-subtle/60 px-6 py-16 sm:py-20">

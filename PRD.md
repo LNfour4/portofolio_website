@@ -8,7 +8,7 @@
 | Education | XI RPL — SMK Muhammadiyah 1 Yogyakarta |
 | Product Type | Personal Portfolio (+ Admin Dashboard sederhana di Tahap 3) |
 | Project Status | Development — Tahap 1 |
-| Document Version | 1.2 |
+| Document Version | 1.3 |
 | Framework | Next.js App Router |
 | Bahasa Pemrograman | JavaScript (bukan TypeScript) |
 
@@ -70,6 +70,7 @@ Data ditulis langsung di kode (file JavaScript), tanpa database.
 | About | Profil, latar belakang, dan daftar skills. | High |
 | Projects | Daftar proyek. | Critical |
 | Project Detail | Informasi lengkap setiap proyek. | High |
+| Sertifikat | Carousel gambar landscape (rasio 297:210), 5 slot, satu entri bisa berisi beberapa gambar, dibuka di lightbox. | High |
 | Contact | Informasi kontak (email dan tautan profil). | Critical |
 | Responsive & SEO dasar | Tampilan rapi di semua layar, metadata tiap halaman. | High |
 | Deployment | Online di Vercel dengan domain sendiri. | High |
@@ -96,7 +97,7 @@ Catatan: **Skills tidak punya halaman sendiri.** Skills ditampilkan sebagai bagi
 
 ## 3.4 Future Development
 
-Dikerjakan hanya setelah Tahap 3 stabil: blog, sertifikat, pengalaman organisasi, unduh CV (PDF), filter proyek, analytics, notifikasi email, upload gambar dari dashboard, dark/light mode, pengaturan SEO dari dashboard.
+Dikerjakan hanya setelah Tahap 3 stabil: blog, pengelolaan sertifikat dari admin, pengalaman organisasi, unduh CV (PDF), filter proyek, analytics, notifikasi email, upload gambar dari dashboard, dark/light mode, pengaturan SEO dari dashboard.
 
 ---
 
@@ -143,12 +144,15 @@ Database: PostgreSQL dengan Prisma ORM. Hosting: Supabase atau Neon (paket grati
 | Projects | Data proyek. | id, title, slug, description, thumbnail, repository_url, demo_url, created_at |
 | Skills | Data keterampilan. | id, name, category, proficiency |
 | ProjectSkills | Relasi proyek dan skills. | project_id, skill_id |
+| Certificates | Satu sertifikat atau satu kelompok sertifikat (Tahap 3). | id, title, issuer, year, sort_order, created_at |
+| CertificateImages | Gambar sertifikat; relasi satu-ke-banyak dari Certificates (Tahap 3). | id, certificate_id, src, alt, sort_order |
 | ContactMessages | Pesan pengunjung. | id, name, email, subject, message, status, created_at |
 
 ## 5.2 Aturan Database
 
 - Menggunakan primary key dan foreign key.
 - Relasi many-to-many Projects dan Skills lewat ProjectSkills.
+- Relasi satu-ke-banyak Certificates dan CertificateImages; satu entri boleh punya beberapa gambar.
 - Struktur didefinisikan di Prisma Schema; perubahan struktur wajib lewat migration.
 - Validasi data dilakukan sebelum penyimpanan.
 - Password tidak boleh disimpan sebagai plaintext.
@@ -234,7 +238,7 @@ Website tidak boleh terlihat seperti template AI tanpa identitas.
 ## 7.4 Content Integrity
 
 - Semua informasi harus berdasarkan data nyata.
-- Jangan membuat pengalaman kerja, sertifikat, atau testimoni fiktif.
+- Jangan membuat pengalaman kerja, sertifikat, atau testimoni fiktif. Sertifikat yang belum ada ditampilkan sebagai slot kosong netral (tanpa teks palsu).
 - Konten yang belum tersedia memakai placeholder yang jelas selama development dan harus diganti sebelum rilis.
 
 ---
@@ -294,6 +298,7 @@ Estimasi realistis untuk pemula, dengan ritme belajar sambil mengerjakan. Jadwal
 - [ ] Halaman Projects dan Project Detail dapat diakses.
 - [ ] Halaman Contact menampilkan kontak yang benar.
 - [ ] Navigasi berfungsi di semua halaman.
+- [ ] Sertifikat menampilkan 5 slot gambar landscape dan lightbox tanpa data fiktif.
 - [ ] Responsif di desktop dan mobile.
 - [ ] Metadata SEO dasar tersedia.
 - [ ] Tidak ada konten fiktif atau placeholder.
@@ -374,10 +379,16 @@ Aturan kerja untuk AI Agent yang membantu proyek ini.
 9. Jelaskan secara singkat apa yang diubah dan mengapa, dengan bahasa yang mudah dipahami pemula.
 10. Uji hasil kerja (jalankan `npm run dev` atau `npm run build`) sebelum menyerahkan.
 
+## Changelog
+
+| Tanggal | Versi | Perubahan |
+|---|---|---|
+| 2026-12-21 | 1.3 | Sertifikat: carousel gambar landscape 297:210, 5 slot, struktur data images[] untuk satu/kelompok sertifikat, lightbox, slot kosong netral, dan relasi database satu-ke-banyak untuk admin Tahap 3. |
+
 ---
 
 **DOCUMENT END**
 
-PRD Version: 1.2
+PRD Version: 1.3
 Project: Personal Portfolio Website
 Owner: Muhammad Abid Atharmaja

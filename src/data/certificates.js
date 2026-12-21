@@ -1,45 +1,38 @@
-﻿// Data sertifikat (workshop / lomba) untuk tab "Sertifikat" di section Work.
-// Ganti placeholder di bawah dengan sertifikat asli saat sudah ada.
-//
-// Cara menambah sertifikat asli (5 langkah):
-// 1) Siapkan gambar sertifikat (foto/scan jelas, tidak miring/gelap).
-// 2) Simpan file gambar ke folder: public/certificates/
-//    Contoh nama file: workshop-frontend-2026.jpg
-// 3) Tambahkan/update objek di array certificates di bawah ini.
-// 4) Isi id, title, image. Field lain boleh "" jika belum ada.
-// 5) Jalankan npm run dev lalu cek tab Sertifikat di section Work.
-//
-// Anjuran gambar: sisi terpanjang ~1600px, format JPG/WebP, ukuran < ~400KB.
-
+/**
+ * Data sertifikat untuk section #sertifikat.
+ *
+ * Satu entri = satu sertifikat ATAU satu kelompok sertifikat
+ * (contoh: 1 lomba menghasilkan beberapa sertifikat).
+ * Komponen hanya membaca array ini lewat import, jadi nanti sumber data bisa diganti
+ * (mis. admin panel/database) tanpa mengubah tampilan.
+ *
+ * Cara menambah sertifikat tunggal (5 langkah):
+ * 1) Ubah berkas sertifikat jadi gambar (JPG/WebP). Jangan pakai PDF langsung.
+ *    Cara: buka PDF lalu ekspor/screenshot halaman jadi JPG atau WebP,
+ *    lebar sekitar 1600px, ukuran di bawah ~400KB.
+ * 2) Simpan gambar ke folder: public/certificates/
+ *    Contoh nama: workshop-frontend-2026.jpg
+ * 3) Isi salah satu entri di bawah (atau tambah entri baru):
+ *    - id: unik, huruf kecil + tanda minus, contoh "workshop-frontend-2026"
+ *    - title/issuer/year: opsional, hanya tampil di lightbox (boleh "")
+ *    - images: isi 1 objek { src: "/certificates/nama-file.jpg", alt: "Sertifikat ..." }
+ * 4) Untuk kelompok (1 lomba, beberapa sertifikat): isi images dengan beberapa objek.
+ *    Gambar pertama jadi sampul kartu; semua gambar bisa dilihat di lightbox.
+ *    Contoh:
+ *    images: [
+ *      { src: "/certificates/lomba-a-1.jpg", alt: "Sertifikat juara 2 Lomba A" },
+ *      { src: "/certificates/lomba-a-2.jpg", alt: "Sertifikat partisipasi Lomba A" },
+ *    ]
+ * 5) Jalankan npm run dev lalu cek section Sertifikat.
+ *
+ * Catatan untuk admin panel/database nanti (Tahap 3, belum dibuat sekarang):
+ * - Tabel Certificate: id, title, issuer, year, sortOrder
+ * - Tabel CertificateImage: id, certificateId, src, alt, sortOrder (relasi satu-ke-banyak)
+ */
 export const certificates = [
-  {
-    id: "sertifikat-1",
-    title: "Sertifikat akan ditambahkan",
-    issuer: "Penerbit",
-    year: "—",
-    type: "",
-    image: "",
-    verifyUrl: "",
-    isPlaceholder: true,
-  },
-  {
-    id: "sertifikat-2",
-    title: "Sertifikat akan ditambahkan",
-    issuer: "Penerbit",
-    year: "—",
-    type: "",
-    image: "",
-    verifyUrl: "",
-    isPlaceholder: true,
-  },
-  {
-    id: "sertifikat-3",
-    title: "Sertifikat akan ditambahkan",
-    issuer: "Penerbit",
-    year: "—",
-    type: "",
-    image: "",
-    verifyUrl: "",
-    isPlaceholder: true,
-  },
+  { id: "cert-1", title: "", issuer: "", year: "", images: [] },
+  { id: "cert-2", title: "", issuer: "", year: "", images: [] },
+  { id: "cert-3", title: "", issuer: "", year: "", images: [] },
+  { id: "cert-4", title: "", issuer: "", year: "", images: [] },
+  { id: "cert-5", title: "", issuer: "", year: "", images: [] },
 ];
