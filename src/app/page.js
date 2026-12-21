@@ -9,6 +9,13 @@ import { education } from "@/data/education";
 import { projects } from "@/data/projects";
 import { techStack } from "@/data/techStack";
 
+function buildGmailComposeUrl(email, subject) {
+  return `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(email)}&su=${encodeURIComponent(subject)}`;
+}
+
+const contactEmail = aboutContent.email;
+const gmailComposeUrl = buildGmailComposeUrl(contactEmail, "Halo, saya melihat portofolio Anda");
+
 let _scrollDir = "down";
 let _scrollY = 0;
 let _scrollDirInit = false;
@@ -1988,13 +1995,13 @@ export default function Home() {
             <Reveal delay={100}>
               <div className="border-t border-subtle/70 pt-6 lg:pt-0">
                 <div className="space-y-5">
-                  <a href="mailto:work.abidathar@gmail.com" className="group block border-b border-subtle/60 pb-5 transition-colors duration-200 hover:border-primary/50 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary">
+                  <a href={gmailComposeUrl} target="_blank" rel="noopener noreferrer" aria-label={`Kirim email ke ${contactEmail} lewat Gmail (tab baru)`} className="group block border-b border-subtle/60 pb-5 transition-colors duration-200 hover:border-primary/50 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary">
                     <p className="text-[12px] tracking-[0.06em] text-text-muted">Email</p>
-                    <p className="mt-2 text-base text-text-primary transition-colors duration-200 group-hover:text-primary sm:text-lg">work.abidathar@gmail.com</p>
+                    <p className="mt-2 text-base text-text-primary transition-colors duration-200 group-hover:text-primary sm:text-lg">{contactEmail}</p>
                   </a>
-                  <a href="https://github.com/MuhammadAbidAththar" target="_blank" rel="noreferrer noopener" className="group block border-b border-subtle/60 pb-5 transition-colors duration-200 hover:border-primary/50 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary">
+                  <a href="https://github.com/LNfour4" target="_blank" rel="noreferrer noopener" className="group block border-b border-subtle/60 pb-5 transition-colors duration-200 hover:border-primary/50 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary">
                     <p className="text-[12px] tracking-[0.06em] text-text-muted">GitHub</p>
-                    <p className="mt-2 text-base text-text-primary transition-colors duration-200 group-hover:text-primary sm:text-lg">github.com/MuhammadAbidAththar</p>
+                    <p className="mt-2 text-base text-text-primary transition-colors duration-200 group-hover:text-primary sm:text-lg">github.com/LNfour4</p>
                   </a>
                 </div>
               </div>
@@ -2010,8 +2017,8 @@ export default function Home() {
             <p className="mt-2 text-sm text-text-muted">Frontend / UI-focused web portfolio</p>
           </div>
           <div className="flex items-center gap-5 text-sm text-text-secondary">
-            <a href="mailto:work.abidathar@gmail.com" className="transition-colors duration-200 hover:text-primary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary">Email</a>
-            <a href="https://github.com/MuhammadAbidAththar" target="_blank" rel="noreferrer noopener" className="transition-colors duration-200 hover:text-primary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary">GitHub</a>
+            <a href={gmailComposeUrl} target="_blank" rel="noopener noreferrer" aria-label={`Kirim email ke ${contactEmail} lewat Gmail (tab baru)`} className="transition-colors duration-200 hover:text-primary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary">Email</a>
+            <a href="https://github.com/LNfour4" target="_blank" rel="noreferrer noopener" className="transition-colors duration-200 hover:text-primary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary">GitHub</a>
             <span className="text-text-muted">&copy; 2026</span>
           </div>
         </div>

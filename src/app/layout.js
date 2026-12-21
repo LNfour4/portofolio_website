@@ -15,7 +15,7 @@ const ibmPlexSans = IBM_Plex_Sans({
 });
 
 export const metadata = {
-  title: "Muhammad Abid Atharmaja â€” Portfolio",
+  title: "Muhammad Abid Atharmaja - Portfolio",
   description:
     "Portfolio Muhammad Abid Atharmaja, siswa RPL SMK Muhammadiyah 1 Yogyakarta. Menampilkan proyek web dan informasi kontak.",
 };

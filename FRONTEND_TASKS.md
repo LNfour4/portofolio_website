@@ -1,5 +1,4 @@
-
-# Frontend Implementation Tasks -- DESIGN.md Compliance
+ï»¿# Frontend Implementation Tasks -- DESIGN.md Compliance
 
 **Source:** UI/UX Review against DESIGN.md v1.1
 **Assignee:** Frontend Developer
@@ -22,8 +21,8 @@
 
 ### 2. Redesign Proyek section -- Remove 3 identical cards
 **File:** src/app/page.js
-**Violation:** §2.1 Three identical cards in a row -- strictly prohibited
-**Requirement:** Editorial/asymmetric layout with authentic project screenshots (§1.1, §13). No uniform card grid. Show real project images, varied layout.
+**Violation:** 2.1 Three identical cards in a row -- strictly prohibited
+**Requirement:** Editorial/asymmetric layout with authentic project screenshots (1.1, 13). No uniform card grid. Show real project images, varied layout.
 
 ---
 
@@ -32,12 +31,12 @@
 ### 3. Apply font-display (Barlow Condensed) to headings
 **File:** src/app/page.js
 **Current:** <h1 className=... font-bold>, <h2 className=text-2xl font-semibold>
-**Target:** Add font-display class (maps to --font-display = Barlow Condensed per §4.1, §14.2)
+**Target:** Add font-display class (maps to --font-display = Barlow Condensed per 4.1, 14.2)
 
 ### 4. Fix primary accent color -- Use Papaya Orange only
 **File:** src/app/page.js
 **Current:** bg-sky-500, text-sky-400 (blue)
-**Target:** bg-primary / text-primary (#FF8000) per §3.1-3.2
+**Target:** bg-primary / text-primary (#FF8000) per 3.1-3.2
 
 ---
 
@@ -46,7 +45,7 @@
 ### 5. Rename design tokens in globals.css to match spec
 **File:** src/app/globals.css
 **Changes:**
-| Current | -> | Spec (§14.2) |
+| Current | -> | Spec (14.2) |
 |---------|---|--------------|
 | --color-border | -> | --color-subtle |
 | --color-meta | -> | --color-text-muted |
@@ -77,7 +76,7 @@ Update @theme inline mappings accordingly.
 - [ ] Proyek section uses asymmetric/editorial layout, not card grid
 - [ ] All headings use font-display (Barlow Condensed)
 - [ ] Primary actions use text-primary / bg-primary (#FF8000)
-- [ ] globals.css tokens match DESIGN.md §14.2 exactly
+- [ ] globals.css tokens match DESIGN.md 14.2 exactly
 - [ ] Metadata reflects actual portfolio
 - [ ] No placeholder content in production
 - [ ] Mobile-first responsive works (test 320px, 640px, 1024px, 1440px)
@@ -88,4 +87,3 @@ Update @theme inline mappings accordingly.
 
 - DESIGN.md sections: 2.1, 3.1, 3.2, 4.1, 13, 14.2, 16
 - PRD.md for project data & copy
-

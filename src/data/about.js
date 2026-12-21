@@ -1,4 +1,5 @@
 ﻿export const aboutContent = {
+  email: "cikitaathar@gmail.com",
   paragraphs: [
     "Saya percaya bahwa setiap pencapaian memiliki proses yang tidak selalu terlihat. Ada percobaan yang gagal, keputusan yang keliru, dan pengalaman kecil yang perlahan membentuk kemampuan seseorang.",
     "Dalam perjalanan mengenal teknologi dan pengembangan perangkat lunak, saya belajar bahwa tidak semua hal harus langsung sempurna. Saya memegang satu pemikiran: Kuantitas memiliki kualitasnya tersendiri.",
