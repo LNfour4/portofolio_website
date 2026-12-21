@@ -6,6 +6,7 @@ export const techStack = [
     id: "frontend",
     title: "Frontend",
     items: [
+      { name: "HTML5", logo: "/tech/html5.svg?v=2", color: "#E34F26" },
       { name: "Next.js", logo: "/tech/nextdotjs.svg?v=2", color: "#F3F0EA" },
       { name: "React", logo: "/tech/react.svg", color: "#61DAFB" },
       { name: "JavaScript", logo: "/tech/javascript.svg", color: "#F7DF1E" },
@@ -17,6 +18,7 @@ export const techStack = [
     title: "Backend & Database",
     items: [
       { name: "PostgreSQL", logo: "/tech/postgresql.svg", color: "#4169E1" },
+      { name: "MySQL", logo: "/tech/mysql.svg?v=2", color: "#4479A1" },
       { name: "Prisma", logo: "/tech/prisma.svg?v=2", color: "#F3F0EA" },
       { name: "Supabase", logo: "/tech/supabase.svg", color: "#3FCF8E" },
     ],

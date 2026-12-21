@@ -8,7 +8,7 @@
 | Education | XI RPL — SMK Muhammadiyah 1 Yogyakarta |
 | Product Type | Personal Portfolio (+ Admin Dashboard sederhana di Tahap 3) |
 | Project Status | Development — Tahap 1 |
-| Document Version | 1.3 |
+| Document Version | 1.4 |
 | Framework | Next.js App Router |
 | Bahasa Pemrograman | JavaScript (bukan TypeScript) |
 
@@ -336,11 +336,13 @@ Estimasi realistis untuk pemula, dengan ritme belajar sambil mengerjakan. Jadwal
 
 | Teknologi | Fungsi |
 |---|---|
+| HTML5 | Markup dasar halaman |
 | Next.js (App Router) | Framework utama |
 | React | UI library |
 | JavaScript | Bahasa pemrograman |
 | Tailwind CSS | Styling |
 | PostgreSQL | Database (mulai Tahap 2) |
+| MySQL | Database relasional |
 | Supabase / Neon | Hosting database |
 | Prisma ORM | Akses database |
 | Git & GitHub | Version control |
@@ -384,11 +386,12 @@ Aturan kerja untuk AI Agent yang membantu proyek ini.
 | Tanggal | Versi | Perubahan |
 |---|---|---|
 | 2026-12-21 | 1.3 | Sertifikat: carousel gambar landscape 297:210, 5 slot, struktur data images[] untuk satu/kelompok sertifikat, lightbox, slot kosong netral, dan relasi database satu-ke-banyak untuk admin Tahap 3. |
+| 2026-12-21 | 1.4 | Tech Stack: menambah HTML5 dan MySQL pada data stack beserta logo SVG berwarna. |
 
 ---
 
 **DOCUMENT END**
 
-PRD Version: 1.3
+PRD Version: 1.4
 Project: Personal Portfolio Website
 Owner: Muhammad Abid Atharmaja
