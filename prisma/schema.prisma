@@ -1,0 +1,41 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Project {
+  id          Int      @id @default(autoincrement())
+  title       String
+  description String
+  techStack   String[]
+  liveUrl     String?
+  repoUrl     String?
+  image       String?
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+}
+
+model Certificate {
+  id        Int                @id @default(autoincrement())
+  title     String
+  issuer    String?
+  year      Int?
+  sortOrder Int                @default(0)
+  createdAt DateTime           @default(now())
+  images    CertificateImage[]
+}
+
+model CertificateImage {
+  id            Int         @id @default(autoincrement())
+  src           String
+  alt           String      @default("")
+  sortOrder     Int         @default(0)
+  certificateId Int
+  certificate   Certificate @relation(fields: [certificateId], references: [id], onDelete: Cascade)
+
+  @@index([certificateId])
+}
