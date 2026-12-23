@@ -10,6 +10,11 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    ".agents/skills/prisma-*/**",
+    ".claude/**",
+    ".cursor/**",
+    ".devin/**",
+    ".windsurf/**",
   ]),
 ]);
 
