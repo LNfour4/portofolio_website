@@ -9,10 +9,13 @@ datasource db {
 
 model Project {
   id          Int      @id @default(autoincrement())
+  slug        String   @unique
   title       String
   description String
+  goal        String?
+  role        String?
   techStack   String[]
-  liveUrl     String?
+  demoUrl     String?
   repoUrl     String?
   image       String?
   sortOrder   Int      @default(0)
