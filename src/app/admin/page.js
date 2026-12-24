@@ -31,9 +31,13 @@ export default async function AdminPage() {
           <span>Kelola Proyek</span>
           <span aria-hidden="true">&rarr;</span>
         </Link>
-        <div className="flex min-h-[44px] items-center justify-between border border-subtle bg-surface px-5 py-3 text-sm text-text-muted opacity-60">
-          <span>Sertifikat (segera)</span>
-        </div>
+        <Link
+          href="/admin/certificates"
+          className="flex min-h-[44px] items-center justify-between border border-subtle bg-surface px-5 py-3 text-sm text-text-primary hover:border-primary hover:text-primary"
+        >
+          <span>Kelola Sertifikat</span>
+          <span aria-hidden="true">&rarr;</span>
+        </Link>
       </div>
 
       <div className="mt-10">
