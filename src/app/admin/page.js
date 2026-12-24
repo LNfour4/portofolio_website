@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import LogoutButton from "./LogoutButton";
@@ -18,14 +19,25 @@ export default async function AdminPage() {
   if (!user) redirect("/login");
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-background px-6 py-16 text-text-primary">
-      <div className="w-full max-w-md border border-subtle bg-surface p-8">
-        <h1 className="font-display text-3xl font-semibold tracking-tight">Panel Admin</h1>
-        <p className="mt-4 text-sm text-text-secondary">Masuk sebagai {user.email}</p>
-        <p className="mt-4 text-sm text-text-secondary">Fitur kelola proyek dan sertifikat menyusul.</p>
-        <div className="mt-8">
-          <LogoutButton />
+    <main className="mx-auto flex min-h-screen w-full max-w-2xl flex-col justify-center bg-background px-6 py-16 text-text-primary">
+      <h1 className="font-display text-3xl font-semibold tracking-tight">Panel Admin</h1>
+      <p className="mt-4 text-sm text-text-secondary">Masuk sebagai {user.email}</p>
+
+      <div className="mt-10 space-y-3">
+        <Link
+          href="/admin/projects"
+          className="flex min-h-[44px] items-center justify-between border border-subtle bg-surface px-5 py-3 text-sm text-text-primary hover:border-primary hover:text-primary"
+        >
+          <span>Kelola Proyek</span>
+          <span aria-hidden="true">&rarr;</span>
+        </Link>
+        <div className="flex min-h-[44px] items-center justify-between border border-subtle bg-surface px-5 py-3 text-sm text-text-muted opacity-60">
+          <span>Sertifikat (segera)</span>
         </div>
+      </div>
+
+      <div className="mt-10">
+        <LogoutButton />
       </div>
     </main>
   );
